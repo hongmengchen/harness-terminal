@@ -20,7 +20,9 @@ func newUninstallSandbox(t *testing.T) uninstallSandbox {
 
 	oldHome, oldExe, oldCache := userHomeDir, runningExe, userCacheDir
 	userHomeDir = func() (string, error) { return sb.home, nil }
-	runningExe = func() (string, error) { return filepath.Join(sb.bin, "hmck"), nil }
+	runningExe = func() (string, error) {
+		return filepath.Join(sb.bin, binaryName(tool{Binary: "hmck"}, runtime.GOOS)), nil
+	}
 	userCacheDir = func() (string, error) { return sb.cache, nil }
 	t.Cleanup(func() { userHomeDir, runningExe, userCacheDir = oldHome, oldExe, oldCache })
 

@@ -594,8 +594,7 @@ func syncNamePath(name string) (string, error) {
 		return "", fmt.Errorf("同步路径要写成 config:… 或 home:…：%s", name)
 	}
 	rel = filepath.Clean(filepath.FromSlash(rel))
-	if rel == "." || rel == ".." || filepath.IsAbs(rel) ||
-		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if rel == "." || !filepath.IsLocal(rel) {
 		return "", fmt.Errorf("同步路径不能跳出目录：%s", name)
 	}
 	return filepath.Join(base, rel), nil

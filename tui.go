@@ -609,7 +609,13 @@ func waitUpd(ch chan tea.Msg, gen int) tea.Cmd {
 // launchCmd 启动一份已经在本机上的工具。path 由调用方决定：优先 hmck 装的那份，
 // 没有就用 PATH 上别人装的那份（brew 的 glab），不会顺手装个新的
 func launchCmd(t tool, path string) tea.Cmd {
+	if err := allowPlugin(t, false); err != nil {
+		return func() tea.Msg { return execDoneMsg{err: err} }
+	}
 	cmd := exec.Command(path)
+	if t.PluginSince != "" {
+		cmd.Env = append(os.Environ(), "HMCK_PLUGIN_PROTOCOL=1")
+	}
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return execDoneMsg{err: err}
 	})
@@ -1115,6 +1121,22 @@ func (m tuiModel) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			return m.enterSelected()
+		case "e", "l":
+			st, ok := m.selectedState()
+			if !m.localReady || !ok || st.Tool.PluginSince == "" {
+				return m, nil
+			}
+			action := "disable"
+			if k.String() == "l" {
+				if st.Plugin.Locked != "" {
+					action = "unlock"
+				} else {
+					action = "lock"
+				}
+			} else if st.Plugin.Disabled {
+				action = "enable"
+			}
+			return m.setPlugin(st, action)
 		case "u":
 			if m.localReady && len(m.states) > 0 {
 				return m.upgradeOne(m.states[m.cursor])
@@ -1737,7 +1759,7 @@ func (m tuiModel) startLatestCheck() (tea.Model, tea.Cmd) {
 	m.chkGen++
 	m.pending = map[string]bool{}
 	for _, st := range m.states {
-		if st.CheckErr != "" {
+		if st.Plugin.label() != "" || st.CheckErr != "" {
 			continue // 平台不支持，没什么可查的
 		}
 		targets = append(targets, st.Tool)
@@ -1848,6 +1870,9 @@ func (m tuiModel) catalogStatus(t tool) (string, string) {
 	if !m.localReady {
 		return "检查中…", "warn"
 	}
+	if label := st.Plugin.label(); label != "" {
+		return label, "warn"
+	}
 	if st.Behind() {
 		return st.Installed + " → " + st.Latest, "warn"
 	}
@@ -1905,6 +1930,11 @@ func (m tuiModel) submitAdd() (tea.Model, tea.Cmd) {
 }
 
 func (m tuiModel) startInstall(st toolState) (tea.Model, tea.Cmd) {
+	if err := allowPlugin(st.Tool, true); err != nil {
+		m.state = result
+		m.resultLines = []resultLine{{text: err.Error()}}
+		return m, nil
+	}
 	if st.Installed != "" && st.Latest != "" && !isNewer(st.Latest, st.Installed) {
 		m.state = result
 		m.resultLines = []resultLine{{text: st.Tool.Key + " " + st.Installed + " 已是最新", ok: true}}
@@ -2037,11 +2067,28 @@ func (m tuiModel) startInfo() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m tuiModel) setPlugin(st toolState, action string) (tea.Model, tea.Cmd) {
+	p, err := changePolicy(st.Tool, action, st.Installed)
+	if err != nil {
+		m.state = result
+		m.resultLines = []resultLine{{text: err.Error()}}
+		return m, nil
+	}
+	if p.Disabled && m.pane != nil && m.pane.tool.Key == st.Tool.Key {
+		m.closePane()
+	}
+	m.states[m.cursor].Plugin = p
+	return m.refresh()
+}
+
 // enterSelected 是 enter 这一下的全部去向，和 enterHint 一一对应：
 // 自己的 TUI 才「打开」，官方 CLI 开信息页（无参跑一下只会打印帮助再弹回来，
 // 看着像没反应），本机什么都没有的才装
 func (m tuiModel) enterSelected() (tea.Model, tea.Cmd) {
 	st := m.states[m.cursor]
+	if st.Plugin.Disabled {
+		return m.setPlugin(st, "enable")
+	}
 	// 全屏和半屏是两种进法：整块终端交给它之前，先把右边那份收掉，
 	// 免得同一个工具在两个终端里各跑一份
 	m.closePane()
@@ -2238,6 +2285,9 @@ func (m tuiModel) selectedState() (toolState, bool) {
 
 // enterHint 说 enter 这一下会做什么，跟着选中的行变
 func enterHint(st toolState) string {
+	if st.Plugin.Disabled {
+		return "启用"
+	}
 	switch {
 	case st.Tool.Self:
 		return "升级"
@@ -2270,16 +2320,28 @@ func (m tuiModel) listHints() string {
 		return m.viewHints(append(pairs, "n", "工具目录", "y", "同步", "r", "重新检查", "q", "退出")...)
 	}
 	pairs = append(pairs, "enter", enterHint(st))
+	if st.Tool.PluginSince != "" {
+		if st.Plugin.Disabled {
+			pairs = append(pairs, "e", "启用")
+		} else {
+			pairs = append(pairs, "e", "停用")
+		}
+		if st.Plugin.Locked != "" {
+			pairs = append(pairs, "l", "解锁")
+		} else if !st.Plugin.Disabled && st.Installed != "" {
+			pairs = append(pairs, "l", "锁定")
+		}
+	}
 	switch {
 	case m.pane != nil && m.pane.exited:
 		pairs = append(pairs, "p", "收起")
 	case m.pane != nil:
 		pairs = append(pairs, "tab", "到右侧", "p", "收起")
-	case st.Tool.TUI && toolCopy(st) != "" && m.paneFits():
+	case !st.Plugin.Disabled && st.Tool.TUI && toolCopy(st) != "" && m.paneFits():
 		// 终端太窄、或者平台没有伪终端时，不摆这个按不动的键
 		pairs = append(pairs, "p", "右侧打开")
 	}
-	if st.Behind() || (st.Latest != "" && m.staged[st.Tool.Key] == st.Latest) {
+	if st.Behind() || (st.Plugin.label() == "" && st.Latest != "" && m.staged[st.Tool.Key] == st.Latest) {
 		pairs = append(pairs, "u", "升级")
 	}
 	if m.hasBehind() {
@@ -2332,7 +2394,7 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 		summary += " · 检查于 " + m.checkedAt.Format("15:04:05")
 	}
 	header := []string{
-		styles.Title.Render("hmck") + styles.Dim.Render("  我的命令行小工具"),
+		styles.Title.Render("Harness Terminal") + styles.Dim.Render("  hmck"),
 		styles.Dim.Render(summary),
 		m.viewSwitches(),
 	}
@@ -2617,6 +2679,9 @@ func (m tuiModel) statusIcon(st toolState) (string, lipgloss.Style) {
 func (m tuiModel) versionCell(st toolState) string {
 	if !m.localReady {
 		return styles.Dim.Render(m.spin.View()) + " " + styleVerOld.Render("读取中…")
+	}
+	if label := st.Plugin.label(); label != "" {
+		return styles.Warn.Render(label)
 	}
 	icon, iconStyle := m.statusIcon(st)
 	verStyle := styleVer

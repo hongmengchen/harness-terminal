@@ -14,11 +14,14 @@ import (
 	"github.com/hongmengchen/tui/theme"
 )
 
-var version = "0.11.3"
+var version = "0.12.0"
 
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
+	if len(args) > 0 && args[0] == "plugin" {
+		return runPlugin(args[1:])
+	}
 	// 旧版装在 %LOCALAPPDATA%\<tool> 的，先把二进制搬到统一目录，配置不动
 	migrateInstallLocations()
 
@@ -72,7 +75,7 @@ func run(args []string) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintf(w, `hmck %s — 管理我自己的命令行小工具
+	fmt.Fprintf(w, `Harness Terminal %s · hmck
 
 用法:
   hmck                     打开管理界面（TUI）
@@ -88,6 +91,8 @@ func usage(w io.Writer) {
   hmck rm <tool>           删掉自定义工具的配置（内置的删不了）
   hmck skill               给 hmck 和已安装的工具装 agent skill
   hmck sync [push|pull]    多端同步配置（GitHub 私有仓库，加密）
+  hmck plugin list [--json]  查看原生插件和锁定版本
+  hmck plugin enable|disable|lock|unlock <tool>  启用、停用、锁定或解锁
   hmck version
   hmck help
 
@@ -354,6 +359,10 @@ func runRun(args []string) int {
 		fmt.Fprintf(os.Stderr, "不认识这个工具: %s\n可用: %s\n", args[0], keysText())
 		return 2
 	}
+	if err := allowPlugin(t, false); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	path := toolBinary(t)
 	if path == "" {
 		fmt.Fprintf(os.Stderr, "%s 还没装。先运行:\n  hmck install %s\n", t.Key, t.Key)
@@ -361,6 +370,9 @@ func runRun(args []string) int {
 	}
 
 	cmd := exec.Command(path, args[1:]...)
+	if t.PluginSince != "" {
+		cmd.Env = append(os.Environ(), "HMCK_PLUGIN_PROTOCOL=1")
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -397,6 +409,10 @@ func runInstall(args []string) int {
 		return 2
 	}
 
+	if err := allowPlugin(t, true); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	st := inspect(t)
 	if st.Installed != "" && st.Latest != "" && !isNewer(st.Latest, st.Installed) && !force {
 		fmt.Printf("%s %s 已是最新\n", t.Key, st.Installed)
@@ -433,10 +449,9 @@ func runUpgrade(args []string) int {
 		}
 	}
 
-	states, cfgErr := inspectAll()
-	if cfgErr != nil {
-		fmt.Fprintf(os.Stderr, "自定义工具配置有问题: %v\n", cfgErr)
-	}
+	// Targeted upgrades must not query unrelated CLIs or clusters.
+	states, _ := inspectLocalAll(targets)
+	latestAll(states)
 	byKey := map[string]toolState{}
 	for _, st := range states {
 		byKey[st.Tool.Key] = st
@@ -445,6 +460,13 @@ func runUpgrade(args []string) int {
 	failed := false
 	for _, t := range targets {
 		st := byKey[t.Key]
+		if label := st.Plugin.label(); label != "" {
+			fmt.Printf("%s: %s，跳过\n", t.Key, label)
+			if fs.NArg() > 0 {
+				failed = true
+			}
+			continue
+		}
 		switch {
 		case st.Missing() && len(st.Foreign) > 0:
 			// 本机在用的那份不归 hmck 管，别去动它，也别另装一份

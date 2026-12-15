@@ -1,6 +1,6 @@
 # hmck 安装脚本（Windows）
 #
-#   irm https://raw.githubusercontent.com/hongmengchen/hmck/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/install.ps1 | iex
 #
 # 可选参数：
 #   -Version v0.1.0   装指定版本（默认最新）
@@ -16,7 +16,7 @@ try {
     $OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
 
-$repo = "hongmengchen/hmck"
+$repo = "hongmengchen/harness-terminal"
 $bin = "hmck"
 
 function Fail($msg) {

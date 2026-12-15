@@ -47,7 +47,8 @@ type tool struct {
 	Self         bool   `json:"-"` // hmck 自己：路径取当前可执行文件，版本用内置的
 	// TUI 表示无参运行就进它自己的全屏界面（kube-token、npm-token、argo-token）。
 	// glab / kubectl / argocd 这类官方 CLI 无参只会打印帮助再退出，不算
-	TUI bool `json:"-"`
+	PluginSince string `json:"-"` // 首次支持原生插件协议的版本
+	TUI         bool   `json:"-"`
 }
 
 // 列表里的三栏：别人的官方 CLI、我们自己的小工具、本机自己加的工具。
@@ -91,76 +92,7 @@ func kindRank(t tool) int {
 	}
 }
 
-var registry = []tool{
-	{
-		Key:    "kube-token",
-		Name:   "kube-token",
-		Desc:   "粘贴新 token 替换 kubeconfig 里的旧值",
-		Repo:   "hongmengchen/kube-token",
-		Binary: "kube-token",
-		Kind:   kindOwn,
-		TUI:    true, // 无参运行就进它自己的界面
-		Platforms: []string{
-			"darwin/amd64", "darwin/arm64",
-			"linux/amd64", "linux/arm64",
-			"windows/amd64", "windows/arm64",
-		},
-		Checksums:   true,
-		Skill:       true,
-		PostInstall: []string{"skill", "--quiet"},
-		SyncPaths: []string{
-			"config:kube-token/config.yaml",
-		},
-	},
-	{
-		Key:    "npm-token",
-		Name:   "npm-token",
-		Desc:   "检查并更新 ~/.npmrc 里的 registry token",
-		Repo:   "hongmengchen/npm-token",
-		Binary: "npm-token",
-		Kind:   kindOwn,
-		TUI:    true, // 无参运行就进它自己的界面
-		Platforms: []string{
-			"darwin/amd64", "darwin/arm64",
-			"linux/amd64", "linux/arm64",
-			"windows/amd64", "windows/arm64",
-		},
-		Checksums:   true,
-		Skill:       true,
-		PostInstall: []string{"skill", "--quiet"},
-		SyncPaths: []string{
-			"config:npm-token/config.json",
-		},
-	},
-	{
-		// 自家的 Argo CD token 配置 TUI：跟 kube-token / npm-token 一样，
-		// 资产是 <key>_<goos>_<goarch>，旁边配 checksums.txt，自己带 skill。
-		Key:    "argo-token",
-		Name:   "argo-token",
-		Desc:   "配置 Argo CD 服务器和只读 token",
-		Repo:   "hongmengchen/argo-token",
-		Binary: "argo-token",
-		Kind:   kindOwn,
-		TUI:    true, // 无参运行就进它自己的界面
-		Platforms: []string{
-			"darwin/amd64", "darwin/arm64",
-			"linux/amd64", "linux/arm64",
-			"windows/amd64", "windows/arm64",
-		},
-		Checksums:   true,
-		Skill:       true,
-		PostInstall: []string{"skill", "--quiet"},
-		// ~/.argocd/env 是 argo-token 从配置生成的（里面是服务器地址和 token
-		// 路径），不跟着同步：换一台机器由那边的 argo-token 自己重写。
-		SyncPaths: []string{
-			"config:argo-token/config.json",
-			"home:.argocd/token",
-		},
-		// 状态问的是官方 argocd CLI（account get-user-info），不是 argo-token 自己：
-		// 配置在、token 在、argocd 在，就能说清这个 token 现在还能不能用
-		Status:       true,
-		StatusSource: "argocd",
-	},
+var registry = append(bundledPlugins(), []tool{
 	{
 		// glab 是 GitLab 官方 CLI，在 gitlab.com 发版，资产是 tar.gz / zip。
 		// 很多人的 glab 是 brew / apt 装的：hmck 只认自己目录里的那一份，
@@ -234,8 +166,8 @@ var registry = []tool{
 		// hmck 自己也在 GitHub 发版，升级时和别的工具走同一套下载/校验/替换
 		Key:    "hmck",
 		Name:   "hmck",
-		Desc:   "管理这些命令行小工具，包括它自己",
-		Repo:   "hongmengchen/hmck",
+		Desc:   "Harness Terminal · 管理 TUI 插件与命令行工具",
+		Repo:   "hongmengchen/harness-terminal",
 		Binary: "hmck",
 		Kind:   kindOwn,
 		Platforms: []string{
@@ -247,7 +179,7 @@ var registry = []tool{
 		PostInstall: []string{"skill", "--quiet"},
 		Self:        true,
 	},
-}
+}...)
 
 // allTools 是内置 + 本机配置里的自定义工具；key 冲突时内置优先
 func allTools() ([]tool, error) {
@@ -560,6 +492,7 @@ func installedVersion(t tool, path string) string {
 
 // toolState 是一次检查的全部结果
 type toolState struct {
+	Plugin     pluginPolicy
 	Tool       tool
 	Path       string
 	Installed  string    // 已安装版本；空 = 未安装
@@ -578,10 +511,13 @@ type toolState struct {
 
 func (s toolState) Missing() bool { return s.Path == "" || s.Installed == "" }
 func (s toolState) Behind() bool {
-	return !s.Missing() && s.Latest != "" && isNewer(s.Latest, s.Installed)
+	return s.Plugin.label() == "" && !s.Missing() && s.Latest != "" && isNewer(s.Latest, s.Installed)
 }
 
 func (s toolState) Status() (string, string) {
+	if label := s.Plugin.label(); label != "" {
+		return label, "warn"
+	}
 	switch {
 	case s.Missing() && len(s.Foreign) > 0:
 		// 本机上其实有一份能用的（brew 的 glab），只是不归 hmck 管
@@ -603,6 +539,18 @@ func (s toolState) Status() (string, string) {
 // inspectLocal 只看本机：装在哪、是什么版本，不联网
 func inspectLocal(t tool) toolState {
 	st := toolState{Tool: t}
+	p, err := loadPolicy(t)
+	st.Plugin = p
+	if err != nil {
+		st.CheckErr = err.Error()
+		return st
+	}
+	if p.Disabled {
+		if bin, ok := findTool(t); ok {
+			st.Path = bin
+		}
+		return st
+	}
 	if t.Self {
 		// 正在运行的这一份才是“已安装”的版本；不要去 PATH 里找旧副本
 		if exe, err := runningExe(); err == nil {
@@ -663,6 +611,9 @@ func inspectLocal(t tool) toolState {
 
 // inspectLatest 问 GitHub 最新版；平台不支持时直接原样返回
 func inspectLatest(st toolState) toolState {
+	if st.Plugin.label() != "" {
+		return st
+	}
 	t := st.Tool
 	if !supports(t, runtime.GOOS, runtime.GOARCH) {
 		return st

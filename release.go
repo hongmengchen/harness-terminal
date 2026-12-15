@@ -327,6 +327,9 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 // 返回缓存路径和版本号。on 收下载进度，可以是 nil。
 func fetchTool(st toolState, on progressFunc) (string, string, error) {
 	t := st.Tool
+	if err := allowPlugin(t, true); err != nil {
+		return "", "", err
+	}
 	if !supports(t, runtime.GOOS, runtime.GOARCH) {
 		return "", "", fmt.Errorf("%s 没有 %s/%s 的发布", t.Key, runtime.GOOS, runtime.GOARCH)
 	}
@@ -414,6 +417,33 @@ func installTool(st toolState, on progressFunc) (string, error) {
 	tmp, err := copyToTemp(cached, dir)
 	if err != nil {
 		return "", err
+	}
+	if t.PluginSince != "" {
+		defer os.Remove(tmp)
+		if isNewer(t.PluginSince, ver) {
+			return "", fmt.Errorf("插件版本 %s 低于协议最低版本 %s", ver, t.PluginSince)
+		}
+		// A previous background download may have been changed in the cache.
+		if err := verifyChecksum(t, "v"+ver, assetName(t, runtime.GOOS, runtime.GOARCH, ver), tmp); err != nil {
+			_ = os.Remove(cached)
+			return "", err
+		}
+		if runtime.GOOS == "windows" {
+			if err := os.Rename(tmp, tmp+".exe"); err != nil {
+				return "", err
+			}
+			tmp += ".exe"
+			defer os.Remove(tmp)
+		}
+		if err := os.Chmod(tmp, 0700); err != nil {
+			return "", err
+		}
+		if err := validateStagedPlugin(t, tmp, ver); err != nil {
+			return "", err
+		}
+		if err := allowPlugin(t, true); err != nil {
+			return "", err
+		}
 	}
 	if err := installBinary(tmp, target); err != nil {
 		os.Remove(tmp)

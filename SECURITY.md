@@ -8,7 +8,7 @@
 
 请通过 GitHub 的私密渠道报告，不要开公开 issue：
 
-https://github.com/hongmengchen/hmck/security/advisories/new
+https://github.com/hongmengchen/harness-terminal/security/advisories/new
 
 报告里请写清版本（`hmck version`）、系统/终端、复现步骤和影响。**不要粘贴真实 token、配置文件、公司内部仓库地址或用户名**；用 `owner/repo`、`git.example.com`、`alice` 这类假值代替。
 

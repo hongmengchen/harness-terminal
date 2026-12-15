@@ -218,7 +218,7 @@ func fakeReleaseServer(t *testing.T, payload []byte, checksum string) *httptest.
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/checksums.txt"):
-			fmt.Fprintf(w, "%s  %s\n", checksum, "fake_"+runtime.GOOS+"_"+runtime.GOARCH)
+			fmt.Fprintf(w, "%s  %s\n", checksum, assetName(tool{Key: "fake"}, runtime.GOOS, runtime.GOARCH, "9.9.9"))
 		case strings.Contains(r.URL.Path, "/download/"):
 			w.Write(payload)
 		default:
@@ -261,7 +261,7 @@ func TestInstallToolWithChecksum(t *testing.T) {
 		t.Errorf("文件内容没被替换，长度 %d", len(content))
 	}
 	st, _ := os.Stat(target)
-	if st.Mode().Perm()&0o100 == 0 {
+	if runtime.GOOS != "windows" && st.Mode().Perm()&0o100 == 0 {
 		t.Errorf("缺少可执行位: %v", st.Mode())
 	}
 }

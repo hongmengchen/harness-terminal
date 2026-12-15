@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -146,8 +147,11 @@ func TestPortableSyncDataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("拉回本机: %v", err)
 	}
-	wantPath := filepath.ToSlash(filepath.Join(home, ".argocd", "token"))
-	if !strings.Contains(string(down), `"`+wantPath+`"`) {
+	wantPath := filepath.Join(home, ".argocd", "token")
+	var decoded struct {
+		TokenFile string `json:"token_file"`
+	}
+	if json.Unmarshal(down, &decoded) != nil || filepath.Clean(decoded.TokenFile) != wantPath {
 		t.Errorf("token_file 应展开成本机路径 %q，得到 %s", wantPath, down)
 	}
 
@@ -453,7 +457,7 @@ func TestSyncPushPullRoundTrip(t *testing.T) {
 	if err != nil || string(got) != "secret-token-v1" {
 		t.Fatalf("token 没恢复: %q %v", got, err)
 	}
-	if info, err := os.Stat(tokenPath); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(tokenPath); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("pull 下来的文件应该是 0600: %v %v", info, err)
 	}
 
@@ -657,7 +661,7 @@ func TestSyncPullWithPassphraseOnNewDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.Stdin = f
-	t.Cleanup(func() { os.Stdin = oldStdin })
+	t.Cleanup(func() { os.Stdin = oldStdin; f.Close() })
 
 	if _, err := syncPull(syncOptions{passStdin: true}); err == nil || !strings.Contains(err.Error(), "密码不对") {
 		t.Fatalf("错密码应报错: %v", err)
@@ -865,6 +869,7 @@ func TestSyncFlagsGoToStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer out.Close()
 	old := os.Stdout
 	os.Stdout = out
 	code := runSync([]string{"--json"})

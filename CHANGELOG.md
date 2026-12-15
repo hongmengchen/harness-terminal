@@ -1,6 +1,13 @@
 # 变更记录
 
-更早的版本见 [GitHub Releases](https://github.com/hongmengchen/hmck/releases)。
+更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
+
+## [0.12.0] - 2026-12-15
+
+- 更名为 Harness Terminal，保留 `hmck` 命令、原配置和升级入口。
+- 引入原生插件清单、启停和版本锁定。安装时校验 SHA256、平台、版本及协议，验证失败保留当前程序。
+- 按 `e` 切换启停，按 `l` 锁定或解锁。退出插件后返回列表并保留选中项。
+- 指定工具升级只查询目标工具，完善 Windows 路径检查及双平台测试。
 
 ## [0.11.3] - 2026-12-10
 

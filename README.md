@@ -1,13 +1,35 @@
-# hmck
+# Harness Terminal
 
-<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="hmck 标志"></p>
-<p align="center">方框是装好的程序，箭头是升到新版本。</p>
+<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Harness Terminal 标志"></p>
+<p align="center">一个终端入口，独立运行的工具。</p>
 
-[![CI](https://github.com/hongmengchen/hmck/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmengchen/hmck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/hongmengchen/hmck)](https://github.com/hongmengchen/hmck/releases)
-[![License](https://img.shields.io/github/license/hongmengchen/hmck)](LICENSE)
+[![CI](https://github.com/hongmengchen/harness-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmengchen/harness-terminal/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hongmengchen/harness-terminal)](https://github.com/hongmengchen/harness-terminal/releases)
+[![License](https://img.shields.io/github/license/hongmengchen/harness-terminal)](LICENSE)
 
-一个入口管理我自己的命令行小工具：看版本、安装、升级、直接启动，顺手把 agent skill 装好。
+Harness Terminal 沿用 `hmck` 命令、安装位置和配置目录。用它管理 CLI、安装或升级 TUI 插件，打开工具后退出即可回到列表。每个插件也能单独运行。
+
+## 开始使用
+
+[下载安装](https://github.com/hongmengchen/harness-terminal/releases/latest) · [原生插件协议](docs/plugins.md) · [版本记录](CHANGELOG.md)
+
+```sh
+hmck upgrade hmck         # 老用户先更新管理器，完成后重新打开
+hmck plugin list          # 查看三个插件的安装、启用和锁定状态
+hmck install kube-token   # 首次安装一个工具
+hmck                      # 选中工具，按 Enter 打开，退出后回到原位置
+```
+
+在列表中按 `e` 启用或停用插件，按小写 `l` 锁定当前版本或解锁。`u` 更新所选工具，`U` 更新全部可升级工具。停用保留配置，锁定会阻止自动和手动替换。
+
+```sh
+hmck plugin lock kube-token
+hmck plugin disable npm-token
+hmck plugin enable npm-token
+hmck plugin unlock kube-token
+hmck upgrade kube-token npm-token argo-token  # 只更新已安装的工具
+hmck plugin list --json
+```
 
 目前托管：
 
@@ -19,7 +41,7 @@
 | [glab](https://gitlab.com/gitlab-org/cli) | GitLab 官方 CLI：MR、issue、流水线都在终端里；装了就能看登录状态 |
 | [kubectl](https://kubernetes.io/docs/reference/kubectl/) | Kubernetes 命令行（`dl.k8s.io` 发版）：看当前 context、API server、连不连得上 |
 | [argocd](https://github.com/argoproj/argo-cd) | Argo CD 命令行：应用、同步、回滚都在终端里 |
-| [hmck](https://github.com/hongmengchen/hmck) | 它自己——`hmck upgrade` 会把自己也升到最新 |
+| [hmck](https://github.com/hongmengchen/harness-terminal) | 它自己——`hmck upgrade` 会把自己也升到最新 |
 
 能装什么由一份线上目录说了算：hmck 仓库里的 [`docs/catalog.json`](docs/catalog.json)，加个工具只改这份 JSON，不用发新版 hmck。TUI 里按 `n` 打开[工具目录](#工具目录)，挑一个 `enter` 就加入并开装；目录里没有的，还能现场按仓库添加。
 
@@ -27,7 +49,7 @@
 
 ```
 $ hmck
-▜▙      hmck  我的命令行小工具
+▜▙      Harness Terminal  hmck
   ▌     7 个工具 · 2 个可更新
 ▟▛ ▗▄▖  a 自动下载最新版 [开]    A 自动安装最新版 [开]
 
@@ -59,7 +81,7 @@ $ hmck
   ────────────────────────────────────────────────────────────────────────────────────────────────
 │ ▜▙      hmck        ↑ 0.10.6 → 0.10.7                                             1 分钟前更新
 │   ▌        管理这些命令行小工具，包括它自己                                  ~/.local/bin/hmck
-│ ▟▛ ▗▄▖  hongmengchen/hmck
+│ ▟▛ ▗▄▖  hongmengchen/harness-terminal
 
   ↑↓ 选择  ·  enter 打开  ·  p 右侧打开  ·  n 工具目录  ·  u 升级  ·  U 全部更新  ·  i 信息  ·  g 更新日志
   d 卸载  ·  s 装 skill  ·  r 重新检查  ·  q 退出
@@ -212,13 +234,13 @@ hmck catalog --json          # 给脚本和 agent 用
 macOS / Linux：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hongmengchen/hmck/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/install.sh | sh
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://raw.githubusercontent.com/hongmengchen/hmck/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/install.ps1 | iex
 ```
 
 Windows 的 Git Bash / MSYS 里也能直接用上面的 `install.sh`（会装成 `hmck.exe`）；

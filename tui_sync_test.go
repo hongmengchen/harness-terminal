@@ -52,7 +52,7 @@ func TestListViewFitsShortTerminal(t *testing.T) {
 		t.Fatalf("列表画了 %d 行，终端只有 %d 行", lines+2, m.height)
 	}
 	got := plainText(body)
-	for _, want := range []string{"我的命令行小工具", "同步 alice/hmck-config", "y 同步", "kube-token"} {
+	for _, want := range []string{"Harness Terminal", "同步 alice/hmck-config", "y 同步", "kube-token"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("紧凑列表里缺少 %q:\n%s", want, got)
 		}

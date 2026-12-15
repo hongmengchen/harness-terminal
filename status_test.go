@@ -469,7 +469,7 @@ func TestArgoLocalTokenFile(t *testing.T) {
 	if got := argoLocalTokenFile("~"); got != sb.home {
 		t.Errorf("~ 应该落到家目录: %q", got)
 	}
-	if got := argoLocalTokenFile("/etc/argo/token"); got != "/etc/argo/token" {
+	if got := argoLocalTokenFile("/etc/argo/token"); got != filepath.FromSlash("/etc/argo/token") {
 		t.Errorf("别的路径原样保留: %q", got)
 	}
 }

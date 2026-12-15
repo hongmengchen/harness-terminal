@@ -148,8 +148,8 @@ func TestFetchToolFromTarGz(t *testing.T) {
 		t.Fatal(err)
 	}
 	archive := makeTarGz(t, map[string][]byte{
-		"LICENSE":   []byte("license"),
-		"bin/glab":  payload,
+		"LICENSE": []byte("license"),
+		"bin/" + binaryName(glabLikeTool(), runtime.GOOS): payload,
 		"README.md": []byte("readme"),
 		"bin/other": []byte("other"),
 	})
@@ -191,7 +191,7 @@ func TestFetchToolFromTarGz(t *testing.T) {
 	if !bytes.Equal(content, payload) {
 		t.Errorf("解出来的二进制不对，长度 %d", len(content))
 	}
-	if fi, _ := os.Stat(got); fi.Mode().Perm()&0o100 == 0 {
+	if fi, _ := os.Stat(got); runtime.GOOS != "windows" && fi.Mode().Perm()&0o100 == 0 {
 		t.Errorf("缺少可执行位: %v", fi.Mode())
 	}
 }
@@ -225,7 +225,7 @@ func TestExtractBinaryFallback(t *testing.T) {
 	dir := t.TempDir()
 	payload := bytes.Repeat([]byte("BIN"), 1000)
 	p := filepath.Join(dir, "tool_1.0.0_linux_amd64.tar.gz")
-	if err := os.WriteFile(p, makeTarGz(t, map[string][]byte{"glab": payload}), 0o644); err != nil {
+	if err := os.WriteFile(p, makeTarGz(t, map[string][]byte{binaryName(glabLikeTool(), runtime.GOOS): payload}), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	tl := tool{Key: "glab", Binary: "glab", Archive: true}

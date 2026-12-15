@@ -52,6 +52,9 @@ type paneDeadMsg struct{}
 
 // startPane 起一份工具，屏幕给它 width×height。失败时什么也没留下。
 func startPane(t tool, path string, width, height int) (*pane, error) {
+	if err := allowPlugin(t, false); err != nil {
+		return nil, err
+	}
 	child, err := openChild(path, width, height)
 	if err != nil {
 		return nil, err

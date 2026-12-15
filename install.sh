@@ -1,14 +1,14 @@
 #!/bin/sh
 # hmck 安装脚本（macOS / Linux）
 #
-#   curl -fsSL https://raw.githubusercontent.com/hongmengchen/hmck/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/install.sh | sh
 #
 # 可选参数：
 #   -v, --version v0.1.0   装指定版本（默认最新）
 #   -b, --bindir DIR       装到指定目录（默认 ~/.local/bin；root 下默认 /usr/local/bin）
 set -eu
 
-REPO="hongmengchen/hmck"
+REPO="hongmengchen/harness-terminal"
 BIN="hmck"
 VERSION=""
 BIN_DIR=""

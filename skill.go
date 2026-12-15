@@ -77,7 +77,7 @@ func refreshToolSkills(skip bool) (done, failed []string) {
 		failed = append(failed, "读取自定义工具配置")
 	}
 	for _, t := range tools {
-		if !t.Skill || t.Self {
+		if !t.Skill || t.Self || allowPlugin(t, false) != nil {
 			continue // hmck 自己的 skill 由 runSkill 直接写，避免递归
 		}
 		path, ok := findTool(t)

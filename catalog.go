@@ -26,7 +26,7 @@ var catalogEmbedded []byte
 
 // catalogURL 是线上维护的工具目录。目录里加一个工具只用提交这份 JSON，
 // 不用发新版 hmck；HMCK_CATALOG_URL 可以指向自己的镜像（内网或测试）
-var catalogURL = "https://raw.githubusercontent.com/hongmengchen/hmck/main/docs/catalog.json"
+var catalogURL = "https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/docs/catalog.json"
 
 var catalogClient = &http.Client{Timeout: 10 * time.Second}
 
