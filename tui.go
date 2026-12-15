@@ -2369,8 +2369,16 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 	w := m.contentWidth()
 	cols := m.cardCols()
 
-	behind, missing := 0, 0
+	behind, missing, disabled, locked := 0, 0, 0, 0
 	for _, st := range m.states {
+		if st.Plugin.Disabled {
+			disabled++
+			continue
+		}
+		if st.Plugin.Locked != "" {
+			locked++
+			continue
+		}
 		if st.Behind() {
 			behind++
 		}
@@ -2380,7 +2388,7 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 		}
 	}
 	summary := fmt.Sprintf("%d 个工具", len(m.states))
-	if behind == 0 && missing == 0 && !m.checkedAt.IsZero() {
+	if behind == 0 && missing == 0 && disabled == 0 && locked == 0 && !m.checkedAt.IsZero() {
 		summary += " · 全部已是最新"
 	} else {
 		if behind > 0 {
@@ -2388,6 +2396,12 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 		}
 		if missing > 0 {
 			summary += fmt.Sprintf(" · %d 个未安装", missing)
+		}
+		if disabled > 0 {
+			summary += fmt.Sprintf(" · %d 个已停用", disabled)
+		}
+		if locked > 0 {
+			summary += fmt.Sprintf(" · %d 个已锁定", locked)
 		}
 	}
 	if !m.checkedAt.IsZero() {
@@ -2546,6 +2560,12 @@ func (m tuiModel) renderCompactCard(st toolState, selected bool, cols cardCols) 
 	switch {
 	case !m.localReady:
 		desc, hint = "", "  读取中…"
+	case st.Plugin.Disabled && st.CheckErr == "":
+		hint = "  ·  按 e 启用"
+	case st.Plugin.Locked != "" && !st.Plugin.Disabled:
+		if st.Installed != st.Plugin.Locked {
+			hint, hintStyle = "  ·  版本不符，按 l 解锁", styles.Warn
+		}
 	case st.Installed == "" && st.CheckErr != "":
 		hint, hintStyle = "  "+st.CheckErr, styles.Warn
 	case st.Installed == "" && len(st.Foreign) > 0:
@@ -2745,6 +2765,12 @@ func (m tuiModel) renderCard(st toolState, selected bool, cols cardCols) string 
 	switch {
 	case !m.localReady:
 		desc, tail = "正在读取本地安装位置…", ""
+	case st.Plugin.Disabled && st.CheckErr == "":
+		tail = "  ·  按 e 启用"
+	case st.Plugin.Locked != "" && !st.Plugin.Disabled:
+		if st.Installed != st.Plugin.Locked {
+			tail, tailStyle = "  ·  版本不符，按 l 解锁", styles.Warn
+		}
 	case st.Installed == "" && st.CheckErr != "":
 		tail, tailStyle = "  "+st.CheckErr, styles.Warn
 	case st.Installed == "" && len(st.Foreign) > 0:

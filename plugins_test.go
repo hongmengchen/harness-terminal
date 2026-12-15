@@ -154,3 +154,27 @@ func TestRejectInvalidStagedPlugin(t *testing.T) {
 		t.Fatal("stale cache")
 	}
 }
+
+func TestDisabledAndLockedSummary(t *testing.T) {
+	isolateConfig(t)
+	m := listTestModel(8)
+	tl, _ := toolByKey("argo-token")
+	st := toolState{Tool: tl, Path: "installed", Plugin: pluginPolicy{Disabled: true}}
+	m.states = []toolState{st, {Tool: tool{Key: "locked"}, Plugin: pluginPolicy{Locked: "1.0.0"}, Installed: "1.0.0"}}
+	m.localReady = true
+	m.cursor = 0
+	for _, compact := range []bool{true, false} {
+		got := plainText(m.viewListBody(compact, 0))
+		for _, want := range []string{"1 个已停用", "1 个已锁定", "按 e 启用"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("missing %s: %s", want, got)
+			}
+		}
+		if strings.Contains(got, "未安装") || strings.Contains(got, "按 enter 安装") {
+			t.Error(got)
+		}
+	}
+	if info := toolInfoFor(st); info.Headline != "已停用" {
+		t.Fatal(info)
+	}
+}

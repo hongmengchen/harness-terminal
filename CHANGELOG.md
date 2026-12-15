@@ -2,6 +2,11 @@
 
 更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
 
+## [0.12.1] - 2026-12-15
+
+- 首页分别统计已停用、已锁定和未安装的工具。停用后显示重新启用的操作，保留配置和安装位置。
+- 实际版本与锁定版本不同时提示解锁。停用 Argo Token 后，信息页保留停用状态。
+
 ## [0.12.0] - 2026-12-15
 
 - 更名为 Harness Terminal，保留 `hmck` 命令、原配置和升级入口。

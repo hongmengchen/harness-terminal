@@ -825,7 +825,7 @@ type toolInfo struct {
 func toolInfoFor(st toolState) toolInfo {
 	label, kind := st.Status()
 	info := toolInfo{Key: st.Tool.Key, Headline: label, Kind: kind, Fields: []infoField{}}
-	if st.Tool.Status {
+	if st.Tool.Status && !st.Plugin.Disabled {
 		if head, k, fields := statusInfo(st); head != "" {
 			info.Headline, info.Kind = head, k
 			info.Fields = append(info.Fields, fields...)
