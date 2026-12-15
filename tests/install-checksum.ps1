@@ -11,10 +11,10 @@ $expectedAsset = "${Bin}_windows_amd64.exe"
 # Intercept every download and stop at the installation boundary, before PATH changes or execution.
 function Invoke-WebRequest($Uri, $OutFile, [switch]$UseBasicParsing) {
     switch -CaseSensitive ($Uri) {
-        "https://github.com/hongmengchen/$Bin/releases/download/v0.1.0/$expectedAsset" {
+        "https://github.com/hongmengchen/harness-terminal/releases/download/v0.1.0/$expectedAsset" {
             Copy-Item -LiteralPath $fixture -Destination $OutFile
         }
-        "https://github.com/hongmengchen/$Bin/releases/download/v0.1.0/checksums.txt" {
+        "https://github.com/hongmengchen/harness-terminal/releases/download/v0.1.0/checksums.txt" {
             Copy-Item -LiteralPath $manifest -Destination $OutFile
             if ($testCase -eq 'missing-file') { throw 'checksum download failed' }
         }

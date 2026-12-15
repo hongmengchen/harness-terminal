@@ -35,10 +35,10 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$url" in
-  "https://github.com/hongmengchen/$BIN/releases/download/v0.1.0/checksums.txt")
+  "https://github.com/hongmengchen/harness-terminal/releases/download/v0.1.0/checksums.txt")
     [ "$TEST_CASE" != missing-file ] || exit 22
     cp "$CASE_DIR/sums" "$out" ;;
-  "https://github.com/hongmengchen/$BIN/releases/download/v0.1.0/${BIN}_linux_amd64")
+  "https://github.com/hongmengchen/harness-terminal/releases/download/v0.1.0/${BIN}_linux_amd64")
     cp "$FIXTURE" "$out" ;;
   *) exit 2 ;;
 esac
