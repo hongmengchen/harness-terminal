@@ -1,7 +1,13 @@
-# Harness Terminal
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/horizontal-dark.png">
+    <img src="docs/brand/horizontal.png" width="414" alt="Harness Terminal">
+  </picture>
+</h1>
 
-<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Harness Terminal 标志"></p>
-<p align="center">一个终端入口，独立运行的工具。</p>
+<p align="center">在终端安装、升级和运行工具，按需锁定版本。</p>
+
+[标识与下载](docs/brand/README.md) · [更新记录](CHANGELOG.md) · [插件目录](docs/catalog.json)
 
 [![CI](https://github.com/hongmengchen/harness-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmengchen/harness-terminal/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/hongmengchen/harness-terminal)](https://github.com/hongmengchen/harness-terminal/releases)
@@ -89,7 +95,15 @@ $ hmck
 
 打开后先列出本地工具（版本、安装位置），最新版在后台查询；查到哪个就刷新哪张卡片，查询期间那一格显示转圈，不用对着一个空白的加载页等网络。每一栏有个标题，栏内每个工具占一块，中间用淡线隔开：左边是该工具自己的招牌，右边三行分别是「名称和版本」「它干什么 / 装在哪」「仓库和最近一版改了什么」。
 
-招牌是 [`docs/logos`](docs/logos) 里各工具自己的 SVG（glab 用的是 GitLab 官方 press kit 的狸猫）编进程序后，运行时光栅成 12×6 个像素、再折成 6 列 × 3 行的象限字符（`▘▀▖▌▛█` 这些实心方块），颜色取 SVG 里的原色：hmck 是绿色箭头（`>` 当提示符，右边一条下划线，就是 `hmck` 三个字母里那个横）、kube-token 是蓝色六边形框里一颗核心、npm-token 是红挂锁、argo-token 是琥珀色的钥匙、argocd 是橙色圆角块里一个白 A。造型是照着终端网格手摆的像素画，不是把普通矢量图缩下来——缩下来的图在这个尺寸上会糊成一块。终端颜色少的时候由 lipgloss 自己降级，不依赖图片文件、字体或网络；自定义工具和读不出 SVG 的工具，还是退回方块字首字母。
+「值班员」系列把终端光标画成一双眼睛。首页在空间充足时使用 12 列 × 6 行的 H 机器人，窄屏和工具卡片使用 6 列 × 3 行的紧凑版。工具列表从 [点阵 SVG](docs/logos) 渲染象限字符，在无彩色输出时保留实心块。自定义条目仍按名称首字母显示。
+
+| 工具 | 独立运行与插件 |
+| --- | --- |
+| <img src="docs/logos/argo-token.svg" width="24" alt=""> [Argo Token](https://github.com/hongmengchen/argo-token) | 配置 Argo CD CLI 的服务器和只读凭据。 |
+| <img src="docs/logos/kube-token.svg" width="24" alt=""> [Kube Token](https://github.com/hongmengchen/kube-token) | 管理 kubeconfig 凭据，查看到期状态并手动更新。 |
+| <img src="docs/logos/npm-token.svg" width="24" alt=""> [npm Token](https://github.com/hongmengchen/npm-token) | 检查和更新 .npmrc 中的 registry 凭据。 |
+
+三款工具也可在 [Harness Desk](https://github.com/hongmengchen/harness-desk) 的「插件 → 发现」中安装。
 
 第三行的更新日志预览是启动时顺手从各仓库的 `CHANGELOG.md` 抓回来的（没有就退到 release notes），失败也不影响列表。自定义工具用同款方框放名字首字母。
 

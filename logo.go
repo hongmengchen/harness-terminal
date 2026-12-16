@@ -1059,7 +1059,23 @@ func colorDist(d logoDot, c color.RGBA) float64 {
 
 func hexColor(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
 
-// styleLogoCells 把字符格拼成四行；同一副颜色只建一次样式，
+// Use the same dark-terminal inks as the four standalone headers.
+func logoInk(hex string) lipgloss.TerminalColor {
+	switch hex {
+	case "#7451dd":
+		return lipgloss.AdaptiveColor{Light: hex, Dark: "#bba6ff"}
+	case "#da621e":
+		return lipgloss.AdaptiveColor{Light: hex, Dark: "#ffad70"}
+	case "#3475da":
+		return lipgloss.AdaptiveColor{Light: hex, Dark: "#80b6ff"}
+	case "#dc4554":
+		return lipgloss.AdaptiveColor{Light: hex, Dark: "#ff8c99"}
+
+	}
+	return lipgloss.Color(hex)
+}
+
+// styleLogoCells 把字符格拼成三行；同一副颜色只建一次样式，
 // 终端颜色少的时候 lipgloss 会自己降级
 func styleLogoCells(rows [][]logoCell) []string {
 	type key struct {
@@ -1080,10 +1096,10 @@ func styleLogoCells(rows [][]logoCell) []string {
 		}
 		st := lipgloss.NewStyle()
 		if c.hasFG {
-			st = st.Foreground(lipgloss.Color(k.fg))
+			st = st.Foreground(logoInk(k.fg))
 		}
 		if c.hasBG {
-			st = st.Background(lipgloss.Color(k.bg))
+			st = st.Background(logoInk(k.bg))
 		}
 		cache[k] = st
 		return st
@@ -1093,7 +1109,12 @@ func styleLogoCells(rows [][]logoCell) []string {
 	for y, row := range rows {
 		var b strings.Builder
 		for _, c := range row {
-			b.WriteString(styleOf(c).Render(string(c.ch)))
+			cell := styleOf(c).Render(string(c.ch))
+			// Without ANSI a background-filled space would disappear.
+			if c.hasBG && !c.hasFG && cell == " " {
+				cell = "█"
+			}
+			b.WriteString(cell)
 		}
 		out[y] = b.String()
 	}

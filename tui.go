@@ -2219,7 +2219,7 @@ func (m tuiModel) View() string {
 	return "\n" + body + "\n"
 }
 
-// withLogo 把 hmck 的招牌（docs/logos/hmck.svg 渲染出来的）摆在左边，右边逐行接上文字
+// withLogo 保留设置页预留的三行高度。
 func (m tuiModel) withLogo(lines ...string) string {
 	logo := toolLogo(tool{Key: "hmck"})
 	var b strings.Builder
@@ -2412,8 +2412,8 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 		styles.Dim.Render(summary),
 		m.viewSwitches(),
 	}
-	b.WriteString(m.withLogo(header...))
-	// 同步状态单独占一行：withLogo 只接招牌高度的文字，第四行会被吞掉
+
+	// 同步状态单独占一行。
 	if m.syncLine != "" {
 		line := styles.Dim.Render(theme.Truncate(m.syncLine, w-2))
 		if strings.HasPrefix(m.syncLine, "同步失败") {
@@ -2462,7 +2462,12 @@ func (m tuiModel) viewListBody(compact bool, budget int) string {
 		}
 	}
 	b.WriteString("\n")
-	return b.String()
+	spare := 0
+	if !compact && m.height > 0 {
+		// listFixedLines already includes sync/error lines. Count the rendered body once.
+		spare = m.height - 2 - strings.Count(m.listHints(), "\n") - 1 - logoRowsN - strings.Count(b.String(), "\n")
+	}
+	return brandHeader(m.width, spare, header...) + b.String()
 }
 
 func (m tuiModel) writeCompactList(b *strings.Builder, cols cardCols, counts map[string]int, budget int) {

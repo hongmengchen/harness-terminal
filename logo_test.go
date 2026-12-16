@@ -68,14 +68,14 @@ func sameCells(a, b []logoCell) bool {
 	return true
 }
 
-// 招牌用的是 SVG 里的真颜色：hmck 的箭头是绿色的，glab 的狸猫是橙红的
+// 招牌用的是 SVG 里的真颜色：hmck 的 H 是紫色的，glab 的狸猫是橙红的
 func TestLogoKeepsSVGColors(t *testing.T) {
 	cases := []struct {
 		key   string
 		match func(color.RGBA) bool
 		why   string
 	}{
-		{"hmck", func(c color.RGBA) bool { return c.G > 150 && c.R < 120 && c.B < 160 }, "箭头应该是绿色"},
+		{"hmck", func(c color.RGBA) bool { return c.R == 116 && c.G == 81 && c.B == 221 }, "H 应该是紫色"},
 		{"glab", func(c color.RGBA) bool { return c.R > 200 && c.G < 140 && c.B < 90 }, "狸猫应该是橙红色"},
 	}
 	for _, c := range cases {

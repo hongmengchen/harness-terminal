@@ -499,7 +499,7 @@ func TestAnyKeyLeavesResult(t *testing.T) {
 	}
 }
 
-// 列表页左边是 hmck 的招牌：docs/logos/hmck.svg 渲染成的象限方块
+// 首页根据可用行数切换标识，不挤掉列表内容。
 func TestListViewShowsLogo(t *testing.T) {
 	m := newTUIModel()
 	m.width, m.height = 100, 40
@@ -511,17 +511,20 @@ func TestListViewShowsLogo(t *testing.T) {
 	}}
 
 	got := plainText(m.viewList())
-	logo := toolLogo(tool{Key: "hmck"})
-	if len(logo) != logoRowsN {
-		t.Fatalf("招牌应有 %d 行，got %d", logoRowsN, len(logo))
-	}
-	for _, row := range logo {
-		if !strings.Contains(got, plainText(row)) {
-			t.Errorf("列表页缺招牌那一行 %q:\n%s", plainText(row), got)
+	for _, row := range largeMark {
+		if !strings.Contains(got, row) {
+			t.Errorf("large logo row %q missing in %s", row, got)
 		}
 	}
-	if first := strings.SplitN(got, "\n", 2)[0]; !strings.Contains(first, plainText(logo[0])) || !strings.Contains(first, "hmck") {
-		t.Errorf("第一行应是招牌 + 标题，got %q", first)
+	m.width = 70
+	got = plainText(m.viewList())
+	for _, row := range compactMark {
+		if !strings.Contains(got, row) {
+			t.Errorf("compact logo row %q missing in %s", row, got)
+		}
+	}
+	if !strings.Contains(got, "hmck") || !strings.Contains(got, "tool-a") {
+		t.Error("missing title or tool")
 	}
 }
 

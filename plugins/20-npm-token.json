@@ -3,7 +3,7 @@
   "id": "npm-token",
   "name": "npm Token",
   "description": "检查和更新 npm registry 凭据",
-  "version": "0.8.0",
+  "version": "0.8.2",
   "repository": "hongmengchen/npm-token",
   "runtime": "tui",
   "engines": {

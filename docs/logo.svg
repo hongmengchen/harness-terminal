@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="hmck-title">
-  <title id="hmck-title">hmck</title>
-  <rect width="128" height="128" rx="28" fill="#0F172A"/>
-  <rect x="27" y="26" width="74" height="76" rx="14" fill="none" stroke="#CBD5E1" stroke-width="4"/>
-  <path d="M27 44h74" stroke="#334155" stroke-width="3"/>
-  <path d="M64 86V54" stroke="#34D399" stroke-width="7" stroke-linecap="round"/>
-  <path d="M50 67l14-14 14 14" fill="none" stroke="#34D399" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>Harness Terminal</title><path fill="#7451dd" fill-rule="evenodd" d="M16 56Q16 28 44 28H80V74H176V28H212Q240 28 240 56V200Q240 228 212 228H176V184H80V228H44Q16 228 16 200Z M84 108h24v46H84Z M148 108h24v46H148Z"/></svg>
