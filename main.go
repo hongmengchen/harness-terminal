@@ -14,7 +14,7 @@ import (
 	"github.com/hongmengchen/tui/theme"
 )
 
-var version = "0.12.2"
+var version = "0.12.3"
 
 func main() { os.Exit(run(os.Args[1:])) }
 

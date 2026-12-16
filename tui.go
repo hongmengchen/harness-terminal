@@ -2200,7 +2200,7 @@ func (m tuiModel) View() string {
 		}
 		body = m.viewList()
 	case working:
-		body = m.viewWorking()
+		body = m.viewList()
 	case result:
 		body = m.viewResult()
 	case notes:
@@ -2310,6 +2310,9 @@ func enterHint(st toolState) string {
 // listHints 只列选中这一行真能做的事：官方 CLI 不摆「启动」、没装的不摆「升级」、
 // PATH 上别人那份不归 hmck 删就不摆「卸载」，免得按下去没反应
 func (m tuiModel) listHints() string {
+	if m.state == working {
+		return m.viewWorking()
+	}
 	// 半屏开着且键盘在它那边：列表的键都发不过去，就只留怎么回来
 	if m.pane != nil && m.pane.focused {
 		return m.viewHints("tab", "回到列表", "输入", "直接发给 "+m.pane.tool.Key)
@@ -2703,7 +2706,14 @@ func (m tuiModel) statusIcon(st toolState) (string, lipgloss.Style) {
 // versionCell 是版本那一格：状态图标 + 版本号（可更新时是 旧 → 新）
 func (m tuiModel) versionCell(st toolState) string {
 	if !m.localReady {
-		return styles.Dim.Render(m.spin.View()) + " " + styleVerOld.Render("读取中…")
+		value := st.Installed
+		if value == "" {
+			value = st.ForeignVer
+		}
+		if value == "" {
+			value = "读取中…"
+		}
+		return styles.Dim.Render(m.spin.View()) + " " + styleVerOld.Render(value)
 	}
 	if label := st.Plugin.label(); label != "" {
 		return styles.Warn.Render(label)
@@ -2870,8 +2880,7 @@ func (m tuiModel) installHint() string {
 }
 
 func (m tuiModel) viewWorking() string {
-	out := styles.Title.Render("hmck") + styles.Dim.Render("  处理中") + "\n\n" +
-		"  " + m.spin.View() + "  " + styles.Dim.Render(m.workText)
+	out := "  " + m.spin.View() + "  " + styles.Dim.Render(theme.Truncate(m.workText, max(18, m.contentWidth()-6)))
 	if bar := m.progressBar(); bar != "" {
 		out += "\n" + bar
 	}
