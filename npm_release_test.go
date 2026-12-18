@@ -62,6 +62,17 @@ func TestNpmReleaseDownloadAndIntegrity(t *testing.T) {
 	if err != nil || !bytes.Equal(got, binary) {
 		t.Fatalf("binary mismatch: %v", err)
 	}
+	used, err = verifyNpmCachedBinary(tool, "1.2.3", "hmck_windows_amd64.exe", file, t.TempDir())
+	if !used || err != nil {
+		t.Fatalf("cached binary verification: used=%v err=%v", used, err)
+	}
+	if err := os.WriteFile(file, []byte("modified cache"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	used, err = verifyNpmCachedBinary(tool, "1.2.3", "hmck_windows_amd64.exe", file, t.TempDir())
+	if !used || err == nil || !strings.Contains(err.Error(), "cached executable checksum mismatch") {
+		t.Fatalf("modified cache: used=%v err=%v", used, err)
+	}
 	integrity = "sha512-" + base64.StdEncoding.EncodeToString(make([]byte, sha512.Size))
 	_, used, err = fetchNpmBinary(tool, "1.2.3", "hmck_windows_amd64.exe", t.TempDir(), nil)
 	if !used || err == nil || !strings.Contains(err.Error(), "integrity mismatch") {
