@@ -61,12 +61,14 @@ var (
 	downloadClient = &http.Client{Timeout: 5 * time.Minute}
 )
 
-// latestTag 先看 releases/latest 的跳转（不吃 API 限流），失败再问 API
+// Official tools use npm. Other tools retain their configured release source.
 func latestTag(t tool) (string, error) {
 	if npmPackage(t) != "" {
-		if rel, err := npmMetadata(t, "latest"); err == nil {
-			return "v" + rel.Version, nil
+		rel, err := npmMetadata(t, "latest")
+		if err != nil {
+			return "", fmt.Errorf("无法查询 npm 发布: %w", err)
 		}
+		return "v" + rel.Version, nil
 	}
 	if t.releaseHost() == "kubernetes" {
 		return kubernetesLatestTag()
@@ -400,6 +402,9 @@ func fetchTool(st toolState, on progressFunc) (string, string, error) {
 // installTool 下载并替换成最新版；返回装好的版本号。on 收下载进度，可以是 nil
 func installTool(st toolState, on progressFunc) (string, error) {
 	t := st.Tool
+	if t.Self && os.Getenv("HMCK_NPM_MANAGED") == "1" {
+		return "", fmt.Errorf("此 HT 由 npm 管理，请运行 npm update -g @hongmengchen/harness-terminal")
+	}
 	target := st.Path
 	if target == "" {
 		dir, err := installDir()

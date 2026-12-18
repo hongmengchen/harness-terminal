@@ -300,7 +300,7 @@ func defaultBinDir() (string, error) {
 // hmck 装在统一目录（~/.local/bin）时，新工具自然也在那里；
 // 从旧版 Windows 目录启动时不再往里装，直接落到统一目录。
 func installDir() (string, error) {
-	if exe, err := runningExe(); err == nil {
+	if exe, err := runningExe(); err == nil && os.Getenv("HMCK_NPM_MANAGED") != "1" {
 		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 			exe = resolved
 		}

@@ -15,11 +15,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Shell installer checksums
-        run: sh tests/install-checksum.sh hmck
-      - name: PowerShell installer checksums
+      - name: Shell npm installer
+        run: sh tests/install-npm.sh hmck
+      - name: PowerShell npm installer
         shell: pwsh
-        run: ./tests/install-checksum.ps1 -Bin hmck
+        run: ./tests/install-npm.ps1 -Bin hmck
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.24.x"
@@ -32,6 +32,7 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
+      - run: sh tests/npm-source.sh
       - run: go build -trimpath ./...
 
   windows:

@@ -8,6 +8,7 @@ if(!arch||!['darwin','linux','win32'].includes(process.platform)){
 }
 const os=process.platform==='win32'?'windows':process.platform
 const exe=path.join(__dirname,'bin',command+'_'+os+'_'+arch+(os==='windows'?'.exe':''))
-const result=spawnSync(exe,process.argv.slice(2),{stdio:'inherit',windowsHide:false})
+const env=command==='hmck'?{...process.env,HMCK_NPM_MANAGED:'1'}:process.env
+const result=spawnSync(exe,process.argv.slice(2),{stdio:'inherit',windowsHide:false,env})
 if(result.error){console.error(result.error.message);process.exit(1)}
 if(result.signal){process.kill(process.pid,result.signal)}else process.exit(result.status??1)

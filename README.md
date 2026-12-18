@@ -17,10 +17,10 @@ Harness Terminal 沿用 `hmck` 命令、安装位置和配置目录。用它管�
 
 ## 开始使用
 
-[下载安装](https://github.com/hongmengchen/harness-terminal/releases/latest) · [原生插件协议](docs/plugins.md) · [版本记录](CHANGELOG.md)
+[npm 安装](https://www.npmjs.com/package/@hongmengchen/harness-terminal) · [原生插件协议](docs/plugins.md) · [版本记录](CHANGELOG.md)
 
 ```sh
-hmck upgrade hmck         # 老用户先更新管理器，完成后重新打开
+npm update -g @hongmengchen/harness-terminal  # npm 安装的用户更新管理器
 hmck plugin list          # 查看三个插件的安装、启用和锁定状态
 hmck install kube-token   # 首次安装一个工具
 hmck                      # 选中工具，按 Enter 打开，退出后回到原位置
@@ -47,7 +47,7 @@ hmck plugin list --json
 | [glab](https://gitlab.com/gitlab-org/cli) | GitLab 官方 CLI：MR、issue、流水线都在终端里；装了就能看登录状态 |
 | [kubectl](https://kubernetes.io/docs/reference/kubectl/) | Kubernetes 命令行（`dl.k8s.io` 发版）：看当前 context、API server、连不连得上 |
 | [argocd](https://github.com/argoproj/argo-cd) | Argo CD 命令行：应用、同步、回滚都在终端里 |
-| [hmck](https://github.com/hongmengchen/harness-terminal) | 它自己——`hmck upgrade` 会把自己也升到最新 |
+| [hmck](https://github.com/hongmengchen/harness-terminal) | 它自己——npm 安装的版本由 `npm update -g` 更新 |
 
 能装什么由一份线上目录说了算：hmck 仓库里的 [`docs/catalog.json`](docs/catalog.json)，加个工具只改这份 JSON，不用发新版 hmck。TUI 里按 `n` 打开[工具目录](#工具目录)，挑一个 `enter` 就加入并开装；目录里没有的，还能现场按仓库添加。
 
@@ -257,14 +257,13 @@ Windows（PowerShell）：
 irm https://raw.githubusercontent.com/hongmengchen/harness-terminal/main/install.ps1 | iex
 ```
 
-Windows 的 Git Bash / MSYS 里也能直接用上面的 `install.sh`（会装成 `hmck.exe`）；
-想在 PowerShell / CMD 里也能用，优先选 `install.ps1`。
+安装脚本需要 Node.js 和 npm，实际执行 `npm install -g @hongmengchen/harness-terminal`。可用 npm 的 prefix 配置调整安装位置。
 
 有 Go 环境可以直接 `go install github.com/hongmengchen/hmck@latest`。
 
-macOS / Linux 默认装到 `~/.local/bin`（root 下是 `/usr/local/bin`）；Windows 装到 `%USERPROFILE%\.local\bin`（Git Bash 里就是 `~/.local/bin`），和 npm-token、kube-token 同一个目录。安装脚本会从 release 的 `checksums.txt` 校验 SHA-256。
+通过 npm 安装的 `hmck` 命令由 npm 管理；它安装的其他工具放在 `~/.local/bin`（Windows 为 `%USERPROFILE%\.local\bin`）。npm 校验包的完整性后再安装。
 
-安装完会自动跑一次 `hmck skill`，把 agent 用法说明写到 `~/.claude/skills/`。
+需要 agent 用法说明时，可运行 `hmck skill` 写入 `~/.claude/skills/`。
 
 ## 用法
 
@@ -274,8 +273,8 @@ hmck list                 # 纯文本表格；--json 给脚本用
 hmck catalog              # 在线工具目录，带本机状态；--json 给脚本用
 hmck run npm-token        # 直接启动，后面的参数原样传过去
 hmck install npm-token    # 安装最新版
-hmck upgrade              # 升级所有可升级的工具（包括 hmck 自己）
-hmck upgrade hmck         # 只升级 hmck 自己
+hmck upgrade              # 升级已安装的工具
+npm update -g @hongmengchen/harness-terminal  # 升级 npm 管理的 hmck
 hmck upgrade npm-token    # 只升一个
 hmck upgrade --force      # 已是最新也重装一遍
 hmck changelog npm-token  # 看最近几个版本改了什么（--versions N）
@@ -289,20 +288,19 @@ hmck sync pull            # 换台机器，用同一个密码拉下来
 hmck sync add ~/.npmrc    # 额外同步一个文件
 ```
 
-版本检测：已安装版本读 `<tool> version`（kubectl 用 `version --client`，不连集群）；最新版看 GitHub `releases/latest` 的跳转（不消耗 API 限流），失败再退回 API。kubectl 走 `dl.k8s.io`：最新版读 `stable.txt`，资产按平台分目录下载，校验的是资产旁边同名的 `.sha256`。
+版本检测：四个自有工具从 npm 查询最新版和包；其他工具仍使用其原来的发布渠道。kubectl 走 `dl.k8s.io`，不连当前集群。
 
-安装位置：统一放在 `~/.local/bin`（Windows 是 `%USERPROFILE%\.local\bin`）；hmck 自己装在系统目录（如 `/usr/local/bin`）时，新工具跟着它放在同一目录。工具已经在 PATH 里就在原位置升级。内置工具的 release 都带校验文件（`checksums.txt`，argo-cd 是 `cli_checksums.txt`），安装和升级会校验 SHA-256。
+安装位置：npm 管理的 hmck 将新工具放到 `~/.local/bin`（Windows 是 `%USERPROFILE%\.local\bin`）；独立二进制仍使用原有规则。工具已经在 PATH 里就在原位置升级。
 
 glab 和 kubectl 是个例外（brew / apt 装的 glab、Docker Desktop 自带的 kubectl 太多）：hmck 只认自己目录里的那一份，不接管 PATH 上别人装的副本——卡片上会注明「PATH 上已有一份」，`hmck uninstall glab` 也只删自己那份。按 `enter` 打开的是信息页——版本、位置、登录状态，看的就是它这一份（hmck 自己装过的话它排在前面，没有也不另装第二个副本——两个 glab 并存会把人和 agent 一直在用的那份顶掉）；要跑命令用 `hmck run glab`，按 `u` 只说明它归谁管、该用谁升级。状态照样读得出来：glab 看登录，kubectl 看集群。卸不卸由你按 `d` 决定。
 
 从旧版升级（Windows 以前装在 `%LOCALAPPDATA%\<tool>`）时，第一次运行新版 hmck 会把二进制搬到统一目录，并把用户 PATH 里的旧目录换成新目录。配置不在安装目录里，`%AppData%\hmck`、`%AppData%\kube-token`、`~/.npmrc` 和 `~/.claude/skills` 都原样保留，不需要重新配置。
 
 升级安全：先下载到缓存目录（`~/Library/Caches/hmck/downloads` 或 `~/.cache/hmck/downloads`），
-有 `checksums.txt` 就校验 SHA-256，再复制到目标目录、原子 rename 覆盖；校验或下载失败不会动原文件。
+自有工具校验 npm 包的 SHA-512；其他渠道按其发布的校验文件验证。复制到目标目录后原子替换，校验或下载失败不会动原文件。
 同一个版本下载过一次，之后安装直接复用缓存。
 
-hmck 自己也在托管列表里：已装版本是编译进二进制的版本号，升级路径就是当前正在运行的可执行文件；
-替换后旧进程仍是旧版本，退出重开（或 `hmck version`）即可确认。
+独立二进制安装的 hmck 可以通过自身更新；npm 安装的 hmck 请使用 `npm update -g @hongmengchen/harness-terminal`，以保持 npm 的包记录与命令入口一致。
 
 ## 多端同步
 

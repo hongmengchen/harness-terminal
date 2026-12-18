@@ -78,15 +78,14 @@ func npmMetadata(t tool, version string) (npmRelease, error) {
 	return result, nil
 }
 
-// A registry error can fall back to the old release. Once a registry version
-// exists, any download or integrity error is fatal rather than silently ignored.
+// Official npm versions must never silently fall back to missing release assets.
 func fetchNpmBinary(t tool, ver, asset, dir string, on progressFunc) (string, bool, error) {
 	if npmPackage(t) == "" {
 		return "", false, nil
 	}
 	meta, err := npmMetadata(t, ver)
 	if err != nil {
-		return "", false, nil
+		return "", true, fmt.Errorf("无法获取 npm 发布: %w", err)
 	}
 	u, err := url.Parse(meta.Dist.Tarball)
 	registry, registryErr := url.Parse(npmRegistryURL)

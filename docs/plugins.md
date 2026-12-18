@@ -23,7 +23,7 @@
 
 1. 以 [Kube Token 清单](../plugins/10-kube-token.json) 为例。工具仓库维护 `plugin.json`，`id` 对应命令和仓库名，`version` 对应去掉 v 的发行标签。声明 `schema: 1`、`runtime: tui`、`engines.harnessTerminal: 1`、`contributes.launch: foreground`、`contributes.skill: true` 和可用平台。
 2. 将清单嵌入可执行文件。在加载任何用户配置之前处理 `--plugin-manifest`，向标准输出返回清单 JSON 并成功退出。无参进入 TUI。宿主设置 `HMCK_PLUGIN_PROTOCOL=1`，供工具显示返回提示。独立运行保持原行为。
-3. 在 GitHub Release 发布 `<id>_<goos>_<goarch>[.exe]`、`plugin.json` 和 `checksums.txt`。清单、二进制和发布版本必须一致。安装前验证临时副本的 SHA256，再询问内嵌清单，比对来源仓库、ID、版本、协议、平台和贡献点，通过后才替换。下载缓存也必须复验。
+3. 将六个平台的程序打入 npm 包，并在 GitHub Release 发布供 Harness Desk 使用的 `<id>-plugin.zip`。清单保留在源码并嵌入二进制。HT 通过 npm 包的 SHA-512 和内嵌清单校验程序，再检查缓存；HD 官方目录核对插件 ZIP 与同版本 npm 程序，确认来源、版本和内容一致后才更新。
 4. 新插件需要在宿主提交已审查的首版清单 `plugins/NN-<id>.json`，NN 控制顺序，版本定义支持下限。同步更新 `docs/catalog.json` 和测试。后续同协议版本可独立发布。需要额外状态检查或配置同步时，在宿主单独审查相关实现。
 
 原生程序以当前用户身份运行，具有普通本地程序的权限。校验和只用于核对发布内容。请仅安装可信发行者的程序。当前内置插件限 hongmengchen 维护的仓库。`hmck add` 和在线目录仍按普通 CLI 管理，不能注册原生插件。
