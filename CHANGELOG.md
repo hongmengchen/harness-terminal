@@ -2,6 +2,10 @@
 
 更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
 
+## [0.12.4] - 2026-12-18
+
+- 支持通过 npm 分发和更新 Harness Terminal 及三个内置工具，下载后校验包摘要；npm 不可用时兼容原有发布渠道。
+
 ## [0.12.3] - 2026-12-16
 
 - 下载、安装和升级工具时保留工具列表，在操作栏显示当前进度。重新检查本地版本时继续显示上次读取的版本号。 详见[版本说明](releases/v0.12.3.md)。

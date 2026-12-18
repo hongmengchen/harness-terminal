@@ -63,6 +63,11 @@ var (
 
 // latestTag 先看 releases/latest 的跳转（不吃 API 限流），失败再问 API
 func latestTag(t tool) (string, error) {
+	if npmPackage(t) != "" {
+		if rel, err := npmMetadata(t, "latest"); err == nil {
+			return "v" + rel.Version, nil
+		}
+	}
 	if t.releaseHost() == "kubernetes" {
 		return kubernetesLatestTag()
 	}
@@ -359,18 +364,24 @@ func fetchTool(st toolState, on progressFunc) (string, string, error) {
 		return "", "", err
 	}
 	asset := assetName(t, runtime.GOOS, runtime.GOARCH, ver)
-	tmp, err := downloadAsset(releaseAssetURLFor(t, tag, asset), dir, on)
+	tmp, fromNpm, err := fetchNpmBinary(t, ver, asset, dir, on)
 	if err != nil {
 		return "", "", err
 	}
-	if t.Checksums {
+	if !fromNpm {
+		tmp, err = downloadAsset(releaseAssetURLFor(t, tag, asset), dir, on)
+		if err != nil {
+			return "", "", err
+		}
+	}
+	if t.Checksums && !fromNpm {
 		// 校验的是下载到的那个资产本身：压缩包就校验压缩包
 		if err := verifyChecksum(t, tag, asset, tmp); err != nil {
 			os.Remove(tmp)
 			return "", "", err
 		}
 	}
-	if t.Archive {
+	if t.Archive && !fromNpm {
 		extracted, err := extractBinary(t, tmp, dir)
 		os.Remove(tmp)
 		if err != nil {
