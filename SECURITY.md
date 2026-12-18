@@ -2,7 +2,7 @@
 
 ## 支持范围
 
-只为最新一个 release 提供安全修复。报告前请先运行 `hmck upgrade hmck` 确认问题仍然存在。
+只为最新版本提供安全修复。npm 安装的用户先运行 `npm update -g @hongmengchen/harness-terminal`，独立二进制用户可运行 `hmck upgrade hmck`。
 
 ## 报告问题
 
@@ -16,7 +16,7 @@ https://github.com/hongmengchen/harness-terminal/security/advisories/new
 
 ## 程序的安全边界
 
-- 只从各工具 GitHub Releases 的 `releases/latest` 解析版本和资产，不执行 release 里的脚本
-- 下载先落到缓存目录，有 `checksums.txt` 就校验 SHA-256，再复制到目标目录并原子 rename；失败不会动原文件
+- 自有工具从官方 npm 包获取，校验 SHA-512；其他工具使用其配置的发布渠道，不执行发布包里的安装脚本
+- 下载先落到缓存目录，校验通过后再原子替换；失败不会动原文件
 - 内置工具的下载地址固定为公开仓库；`hmck add` 加的自定义工具会按你填的 `owner/repo` 下载，添加前请自行确认来源
 - 没有遥测；自动下载/安装开关只在你手动打开后生效

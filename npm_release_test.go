@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -84,28 +85,41 @@ func TestNpmReleaseDownloadAndIntegrity(t *testing.T) {
 	}
 }
 
-func TestNpmReleaseMissingFallsBackToGitHub(t *testing.T) {
+func TestNpmReleaseMissingReturnsError(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	oldURL, oldAPI, oldPage := npmRegistryURL, apiClient, latestPageURL
+	oldURL, oldAPI := npmRegistryURL, apiClient
 	npmRegistryURL, apiClient = server.URL, server.Client()
-	// redirectTag creates its own client, so use an ordinary HTTP endpoint for
-	// this fallback rather than relying on the test TLS certificate.
-	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/github/tag/v2.3.4", http.StatusFound)
-	}))
-	defer github.Close()
-	latestPageURL = func(string) string { return github.URL + "/github/latest" }
-	defer func() { npmRegistryURL, apiClient, latestPageURL = oldURL, oldAPI, oldPage }()
+	defer func() { npmRegistryURL, apiClient = oldURL, oldAPI }()
 	tl := tool{Key: "argo-token", Repo: "hongmengchen/argo-token"}
 	tag, err := latestTag(tl)
-	if err != nil || tag != "v2.3.4" {
+	if err == nil || tag != "" {
 		t.Fatalf("tag=%q err=%v", tag, err)
 	}
 	_, used, err := fetchNpmBinary(tl, "2.3.4", "argo-token_windows_amd64.exe", t.TempDir(), nil)
-	if used || err != nil {
+	if !used || err == nil {
 		t.Fatalf("used=%v err=%v", used, err)
+	}
+}
+
+func TestNpmManagedHostKeepsToolsOutsidePackage(t *testing.T) {
+	home := t.TempDir()
+	oldHome := userHomeDir
+	userHomeDir = func() (string, error) { return home, nil }
+	t.Cleanup(func() { userHomeDir = oldHome })
+	t.Setenv("HMCK_NPM_MANAGED", "1")
+	dir, err := installDir()
+	if err != nil || dir != filepath.Join(home, ".local", "bin") {
+		t.Fatalf("installDir=%q err=%v", dir, err)
+	}
+	_, err = installTool(toolState{Tool: tool{Self: true}}, nil)
+	if err == nil || !strings.Contains(err.Error(), "npm update -g") {
+		t.Fatalf("npm-managed self update should be delegated: %v", err)
+	}
+	result := uninstallTool(tool{Self: true}, false)
+	if !strings.Contains(result.Err, "npm uninstall -g") {
+		t.Fatalf("npm-managed uninstall should be delegated: %q", result.Err)
 	}
 }

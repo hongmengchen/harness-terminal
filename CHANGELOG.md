@@ -2,6 +2,10 @@
 
 更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
 
+## [0.12.6] - 2026-12-18
+
+- 内置工具通过 npm 安装和更新，精简 GitHub 发布资产；npm 管理的程序使用 npm 自身更新。
+
 ## [0.12.5] - 2026-12-18
 
 - 从 npm 安装内置插件时，使用 npm 包复核缓存文件，减少对 GitHub 的依赖。

@@ -38,6 +38,10 @@ func managedCopy(t tool) string {
 // keepSkill 为真时留着 skill；PATH 上别人的副本和自定义工具配置一律不动。
 func uninstallTool(t tool, keepSkill bool) uninstallResult {
 	res := uninstallResult{Tool: t}
+	if t.Self && os.Getenv("HMCK_NPM_MANAGED") == "1" {
+		res.Err = "此 HT 由 npm 管理，请运行 npm uninstall -g @hongmengchen/harness-terminal"
+		return res
+	}
 
 	bin := managedCopy(t)
 	if bin == "" {
