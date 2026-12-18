@@ -435,7 +435,12 @@ func installTool(st toolState, on progressFunc) (string, error) {
 			return "", fmt.Errorf("插件版本 %s 低于协议最低版本 %s", ver, t.PluginSince)
 		}
 		// A previous background download may have been changed in the cache.
-		if err := verifyChecksum(t, "v"+ver, assetName(t, runtime.GOOS, runtime.GOARCH, ver), tmp); err != nil {
+		asset := assetName(t, runtime.GOOS, runtime.GOARCH, ver)
+		usedNpm, err := verifyNpmCachedBinary(t, ver, asset, tmp, dir)
+		if err == nil && !usedNpm {
+			err = verifyChecksum(t, "v"+ver, asset, tmp)
+		}
+		if err != nil {
 			_ = os.Remove(cached)
 			return "", err
 		}

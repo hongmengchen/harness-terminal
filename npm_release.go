@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/subtle"
 	"encoding/base64"
@@ -160,4 +161,38 @@ func fetchNpmBinary(t tool, ver, asset, dir string, on progressFunc) (string, bo
 		return filepath.Clean(name), true, nil
 	}
 	return "", true, fmt.Errorf("npm package missing %s", asset)
+}
+
+// Recheck the cached executable against a freshly authenticated npm tarball
+// before installation. Cache files can be changed after the initial download.
+func verifyNpmCachedBinary(t tool, ver, asset, cached, dir string) (bool, error) {
+	verified, used, err := fetchNpmBinary(t, ver, asset, dir, nil)
+	if err != nil || !used {
+		return used, err
+	}
+	defer os.Remove(verified)
+	digest := func(name string) ([]byte, error) {
+		file, err := os.Open(name)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		h := sha256.New()
+		if _, err := io.Copy(h, file); err != nil {
+			return nil, err
+		}
+		return h.Sum(nil), nil
+	}
+	want, err := digest(verified)
+	if err != nil {
+		return true, err
+	}
+	got, err := digest(cached)
+	if err != nil {
+		return true, err
+	}
+	if subtle.ConstantTimeCompare(got, want) != 1 {
+		return true, fmt.Errorf("npm cached executable checksum mismatch")
+	}
+	return true, nil
 }

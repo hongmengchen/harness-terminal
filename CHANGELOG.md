@@ -2,6 +2,10 @@
 
 更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
 
+## [0.12.5] - 2026-12-18
+
+- 从 npm 安装内置插件时，使用 npm 包复核缓存文件，减少对 GitHub 的依赖。
+
 ## [0.12.4] - 2026-12-18
 
 - 支持通过 npm 分发和更新 Harness Terminal 及三个内置工具，下载后校验包摘要；npm 不可用时兼容原有发布渠道。
