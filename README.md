@@ -13,6 +13,10 @@
 [![Release](https://img.shields.io/github/v/release/hongmengchen/harness-terminal)](https://github.com/hongmengchen/harness-terminal/releases)
 [![License](https://img.shields.io/github/license/hongmengchen/harness-terminal)](LICENSE)
 
+![Harness Terminal 工具列表](docs/screenshot.png)
+
+*当前 TUI 界面使用隔离的示例配置；截图不含真实凭据。*
+
 Harness Terminal 沿用 `hmck` 命令、安装位置和配置目录。用它管理 CLI、安装或升级 TUI 插件，打开工具后退出即可回到列表。每个插件也能单独运行。
 
 ## 开始使用
