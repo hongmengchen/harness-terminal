@@ -14,6 +14,9 @@ func (m tuiModel) View() string {
 	switch m.state {
 	case list:
 		if m.pane != nil {
+			if m.paneFullscreen() {
+				return m.viewPaneFullscreen()
+			}
 			if l, ok := m.paneLayout(); ok {
 				body = m.viewSplit(l)
 				break
@@ -136,14 +139,18 @@ func (m tuiModel) listHints() string {
 	}
 	// 半屏开着且键盘在它那边：列表的键都发不过去，就只留怎么回来
 	if m.pane != nil && m.pane.focused {
-		return m.viewHints("tab", "回到列表", "输入", "直接发给 "+m.pane.tool.Key)
+		return m.viewHints("tab", "回到列表", "F6", "全屏", "F7", "发送 Tab", "输入", "直接发给 "+m.pane.tool.Key)
 	}
 	pairs := []string{"↑↓", "选择"}
 	st, ok := m.selectedState()
 	if !ok {
 		return m.viewHints(append(pairs, "n", "工具目录", "y", "同步", "r", "重新检查", "q", "退出")...)
 	}
-	pairs = append(pairs, "enter", enterHint(st))
+	hint := enterHint(st)
+	if m.pane != nil && !m.pane.exited && m.pane.tool.Key == st.Tool.Key && !st.Plugin.Disabled {
+		hint = "全屏继续"
+	}
+	pairs = append(pairs, "enter", hint)
 	if st.Tool.PluginSince != "" {
 		if st.Plugin.Disabled {
 			pairs = append(pairs, "e", "启用")
@@ -159,6 +166,8 @@ func (m tuiModel) listHints() string {
 	switch {
 	case m.pane != nil && m.pane.exited:
 		pairs = append(pairs, "p", "收起")
+	case m.pane != nil && !m.paneFits():
+		pairs = append(pairs, "tab", "继续 "+m.pane.tool.Key, "p", "收起")
 	case m.pane != nil:
 		pairs = append(pairs, "tab", "到右侧", "p", "收起")
 	case !st.Plugin.Disabled && st.Tool.TUI && toolCopy(st) != "" && m.paneFits():

@@ -80,17 +80,11 @@ func (m tuiModel) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m.startInfo()
 		case "p":
-			// 右侧半屏：选中自己的工具时开/关；选中别的行就当没这个键，
-			// 提示栏也不会摆它
-			if !m.localReady || len(m.states) == 0 {
-				return m, nil
-			}
-			st := m.states[m.cursor]
 			if m.pane != nil {
 				m.closePane()
 				return m, nil
 			}
-			if st.Tool.TUI && toolCopy(st) != "" {
+			if st, ok := m.selectedState(); ok && !st.Plugin.Disabled && st.Tool.TUI && toolCopy(st) != "" {
 				return m.openPane(st)
 			}
 		case "d":

@@ -93,7 +93,12 @@ func (m tuiModel) contentWidth() int {
 
 func runTUI() int {
 	p := tea.NewProgram(newTUIModel(), tea.WithAltScreen())
-	if _, err := p.Run(); err != nil {
+	final, err := p.Run()
+	// A program quit or terminal error can bypass the list's key handler.
+	if m, ok := final.(tuiModel); ok {
+		m.closePane()
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "TUI 出错: "+err.Error())
 		return 2
 	}

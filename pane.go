@@ -1,14 +1,13 @@
 package main
 
 import (
-	"io"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
+
 	"github.com/hongmengchen/tui/theme"
 )
 
@@ -16,133 +15,13 @@ import (
 // 再把虚拟终端的屏幕接在列表右边。两种进法——enter 全屏（整块终端交给它，
 // 跟以前一样），p 就在右边开半屏，跟列表并排看。
 //
-// 半屏只负责「看」和「输入」：按键按字节原样转给它。伪终端只有 Unix 上有，
-// Windows 下 paneSupported 是 false，提示栏里就不摆这个键。
-
-// ptyChild 是一个带终端的子进程：读写的是 pty 那一头，不是普通管道，
-// 这样它才肯相信自己在真终端里、才会画全屏界面。
-type ptyChild interface {
-	io.Reader
-	io.Writer
-	Resize(cols, rows int) error
-	Kill() error
-	Wait() error
-}
-
-type pane struct {
-	tool   tool
-	term   *vt.SafeEmulator // 子进程画出来的那块屏幕
-	child  ptyChild
-	ch     chan tea.Msg // 输出、退出通知，一次只排一个
-	done   chan struct{}
-	width  int
-	height int
-
-	focused bool
-	exited  bool
-	err     error
-}
-
-type paneOutputMsg struct{ p *pane }
-type paneExitMsg struct {
-	p   *pane
-	err error
-}
-type paneDeadMsg struct{}
-
-// startPane 起一份工具，屏幕给它 width×height。失败时什么也没留下。
-func startPane(t tool, path string, width, height int) (*pane, error) {
-	if err := allowPlugin(t, false); err != nil {
-		return nil, err
-	}
-	child, err := openChild(path, width, height)
-	if err != nil {
-		return nil, err
-	}
-	p := &pane{
-		tool:   t,
-		term:   vt.NewSafeEmulator(width, height),
-		child:  child,
-		ch:     make(chan tea.Msg, 1),
-		done:   make(chan struct{}),
-		width:  width,
-		height: height,
-	}
-	go p.pump()
-	return p, nil
-}
-
-// pump 一直读到子进程关掉终端为止。排消息用阻塞发送：界面跟不上时子进程
-// 就慢一点，不丢输出；面板关掉后 done 一关，这里立刻退出。
-func (p *pane) pump() {
-	buf := make([]byte, 32*1024)
-	for {
-		n, err := p.child.Read(buf)
-		if n > 0 {
-			p.term.Write(buf[:n])
-			if !p.send(paneOutputMsg{p: p}) {
-				return
-			}
-		}
-		if err != nil {
-			waitErr := p.child.Wait()
-			p.send(paneExitMsg{p: p, err: waitErr})
-			return
-		}
-	}
-}
-
-func (p *pane) send(msg tea.Msg) bool {
-	select {
-	case p.ch <- msg:
-		return true
-	case <-p.done:
-		return false
-	}
-}
-
-// wait 等面板的下一条消息：输出到了就重画，子进程退了就记下来
-func (p *pane) wait() tea.Cmd {
-	return func() tea.Msg {
-		select {
-		case msg := <-p.ch:
-			return msg
-		case <-p.done:
-			return paneDeadMsg{}
-		}
-	}
-}
-
-func (p *pane) write(b []byte) {
-	if p.exited || len(b) == 0 {
-		return
-	}
-	p.child.Write(b)
-}
-
-func (p *pane) resize(width, height int) {
-	if width <= 0 || height <= 0 || (width == p.width && height == p.height) {
-		return
-	}
-	p.width, p.height = width, height
-	p.term.Resize(width, height)
-	p.child.Resize(width, height)
-}
-
-// close 杀掉子进程并让等待中的命令醒来；重复调用没关系
-func (p *pane) close() {
-	select {
-	case <-p.done:
-		return
-	default:
-	}
-	close(p.done)
-	p.child.Kill()
-}
+// 已打开的面板可以切换全屏，只改变视口和键盘焦点，不重新启动工具。
 
 // lines 是面板要画的每一行。逐格取单元格再拼回带样式的字符串：
 // 这样光标能画成一个反色的格子，输入密码时也看得见自己在哪。
 func (p *pane) lines() []string {
+	p.screen.Lock()
+	defer p.screen.Unlock()
 	w, h := p.width, p.height
 	if w <= 0 || h <= 0 {
 		return nil
@@ -155,7 +34,8 @@ func (p *pane) lines() []string {
 		line := uv.NewLine(w)
 		for x := 0; x < w; x++ {
 			if c := p.term.CellAt(x, y); c != nil {
-				line[x] = *c.Clone()
+				line[x] = *c
+				line[x].Link = uv.Link{} // 不向外层终端转发子进程的 OSC 8 链接
 			}
 		}
 		if showCursor && y == cy && cx >= 0 && cx < w {
@@ -164,53 +44,6 @@ func (p *pane) lines() []string {
 		out[y] = line.Render()
 	}
 	return out
-}
-
-// paneKeyBytes 把 Bubble Tea 的按键还原成终端里那串字节。
-// 只求常见的那几个键对得上：方向键、回车、Tab、Esc、退格、Ctrl 组合和普通字符。
-func paneKeyBytes(k tea.KeyMsg) []byte {
-	switch t := k.Type; {
-	case t == tea.KeyRunes:
-		b := []byte(string(k.Runes))
-		if k.Alt {
-			return append([]byte{0x1b}, b...)
-		}
-		return b
-	case t == tea.KeySpace:
-		return []byte(" ")
-	case t >= tea.KeyCtrlAt && t <= tea.KeyCtrlZ:
-		// 回车(13)、Tab(9)、Esc 不在这段里，见下面
-		return []byte{byte(t)}
-	case t == tea.KeyBackspace:
-		return []byte{0x7f}
-	}
-	switch k.Type {
-	case tea.KeyEsc:
-		return []byte{0x1b}
-	case tea.KeyUp:
-		return []byte("\x1b[A")
-	case tea.KeyDown:
-		return []byte("\x1b[B")
-	case tea.KeyRight:
-		return []byte("\x1b[C")
-	case tea.KeyLeft:
-		return []byte("\x1b[D")
-	case tea.KeyHome:
-		return []byte("\x1b[H")
-	case tea.KeyEnd:
-		return []byte("\x1b[F")
-	case tea.KeyPgUp:
-		return []byte("\x1b[5~")
-	case tea.KeyPgDown:
-		return []byte("\x1b[6~")
-	case tea.KeyInsert:
-		return []byte("\x1b[2~")
-	case tea.KeyDelete:
-		return []byte("\x1b[3~")
-	case tea.KeyShiftTab:
-		return []byte("\x1b[Z")
-	}
-	return nil
 }
 
 // paneLayout 是左右两栏各占多少：面板取右半边，左边列表至少留 36 列，
@@ -243,7 +76,7 @@ func (m tuiModel) paneLayout() (paneLayout, bool) {
 	hints := m.listHints()
 	hintLines := strings.Count(hints, "\n") + 1
 	rows := m.height - 2 - hintLines - 1
-	if rows < 8 {
+	if rows < 2 {
 		return paneLayout{}, false
 	}
 	return paneLayout{leftW: leftW, paneW: paneW, rows: rows, hints: hints}, true
@@ -259,6 +92,10 @@ func (m tuiModel) paneColumn(l paneLayout) []string {
 		if p.err != nil {
 			title += styles.Dim.Render(" · " + oneLine(p.err.Error()))
 		}
+	case p.busy.Load():
+		title += styles.Warn.Render("  输入过快，请重试")
+	case p.err != nil:
+		title += styles.Warn.Render("  调整大小失败")
 	case p.focused:
 		title += styles.Good.Render("  运行中 · 按键直接发过去")
 	default:
@@ -347,7 +184,10 @@ func (m tuiModel) openPane(st toolState) (tea.Model, tea.Cmd) {
 	if bin == "" {
 		return m, nil
 	}
-	l, ok := m.paneLayout()
+	// 初始尺寸按打开后的焦点提示计算，避免刚起进程就再 resize 一次。
+	layout := m
+	layout.pane = &pane{tool: st.Tool, focused: true}
+	l, ok := layout.paneLayout()
 	if !ok {
 		return m, nil
 	}
@@ -375,16 +215,48 @@ func (m *tuiModel) closePane() {
 	m.pane = nil
 }
 
-// syncPaneSize 在终端尺寸变了以后把面板和子进程一起调到新大小；
-// 新尺寸摆不下两栏就干脆收起来，退回整屏列表
+func (m tuiModel) paneFullscreen() bool {
+	p := m.pane
+	return p != nil && p.focused && (p.full || !m.paneFits())
+}
+
+// Fullscreen inside an existing PTY reserves one row for the way back.
+// Don't add the normal list margins: a TUI expects the entire reported area.
+func (m tuiModel) viewPaneFullscreen() string {
+	if m.width < 1 || m.height < 1 {
+		return ""
+	}
+	lines := m.pane.lines()
+	if len(lines) > m.height-1 {
+		lines = lines[:m.height-1]
+	}
+	var b strings.Builder
+	for _, line := range lines {
+		b.WriteString(fitWidth(line, m.width))
+		b.WriteByte('\n')
+	}
+	hint := "Tab 回到列表 · F7 发送 Tab"
+	if m.paneFits() {
+		hint = "Tab 回到列表 · F6 分栏 · F7 发送 Tab"
+	}
+	if m.pane.busy.Load() {
+		hint = "输入过快，请重试 · " + hint
+	} else if m.pane.err != nil {
+		hint = "调整大小失败 · " + hint
+	}
+	b.WriteString(styles.Dim.Render(fitWidth(hint+" · "+m.pane.tool.Key, m.width)))
+	return b.String()
+}
+
+// A narrow window temporarily shows just the focused side. Keep the PTY
+// alive at its last size when hidden, including during a 0×0 minimize.
 func (m *tuiModel) syncPaneSize() {
-	if m.pane == nil {
+	if m.pane == nil || m.state != list || m.pane.exited {
 		return
 	}
-	l, ok := m.paneLayout()
-	if !ok {
-		m.closePane()
-		return
+	if m.paneFullscreen() {
+		m.pane.resize(m.width, m.height-1)
+	} else if l, ok := m.paneLayout(); ok {
+		m.pane.resize(l.paneW, l.rows-1)
 	}
-	m.pane.resize(l.paneW, l.rows-1)
 }

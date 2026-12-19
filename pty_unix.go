@@ -23,7 +23,7 @@ type unixChild struct {
 func openChild(path string, cols, rows int) (ptyChild, error) {
 	cmd := exec.Command(path)
 	// 子进程照样用当前环境，只确保它知道自己是 256 色的终端
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "HMCK_PLUGIN_PROTOCOL=1")
+	cmd.Env = paneEnvironment()
 	tty, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 	if err != nil {
 		return nil, fmt.Errorf("开独立终端失败: %w", err)

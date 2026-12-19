@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/vt"
 )
 
 // fakePTY 站在子进程那一头：记住我们发过去的字节，不发也不画。
-// 真进程留给人工试，单测要的是确定。
+// 真进程由 pty_windows_test.go 和 pty_unix_test.go 单独覆盖。
 type fakePTY struct {
 	in     bytes.Buffer
 	cols   int
@@ -224,5 +225,107 @@ func TestPaneClosesWhenLeavingList(t *testing.T) {
 	}
 	if got.pane != nil || !fc.killed {
 		t.Error("离开列表时右侧面板应当收起并结束子进程")
+	}
+}
+
+func TestPaneKeyboardBoundary(t *testing.T) {
+	m, fc := paneTestModel(t)
+	for _, k := range []tea.KeyMsg{
+		{Type: tea.KeyRunes, Runes: []rune("q")},
+		{Type: tea.KeyRunes, Runes: []rune("p")},
+		{Type: tea.KeyRunes, Runes: []rune("tab"), Paste: true},
+		{Type: tea.KeyF7},
+		{Type: tea.KeyShiftTab},
+		{Type: tea.KeyCtrlLeft},
+		{Type: tea.KeyF1},
+		{Type: tea.KeyF12},
+		{Type: tea.KeyRunes, Runes: []rune("中"), Alt: true},
+		{Type: tea.KeyRunes, Runes: []rune{0xd840}},
+		{Type: tea.KeyRunes, Runes: []rune{0xdc00}},
+		{Type: tea.KeyCtrlC},
+		{Type: tea.KeyEsc},
+	} {
+		next, cmd := m.Update(k)
+		m = next.(tuiModel)
+		if cmd != nil || m.pane == nil || !m.pane.focused || fc.killed {
+			t.Fatalf("key %v escaped to host", k)
+		}
+	}
+	if got, want := fc.in.String(), "qptab\t\x1b[Z\x1b[1;5D\x1bOP\x1b[24~\x1b中𠀀\x03\x1b"; got != want {
+		t.Fatalf("keyboard encoding %q, want %q", got, want)
+	}
+	m.pane.focused = false
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if !fc.killed || next.(tuiModel).pane != nil || cmd == nil {
+		t.Fatal("Ctrl+C from list must close child and quit")
+	}
+}
+
+func TestPaneKeepAliveAndBounds(t *testing.T) {
+	m, fc := paneTestModel(t)
+	p := m.pane
+	p.term.Write([]byte("\x1b[31m中文ＡＢ\x1b[0m\x1b]8;;https://example.invalid/\x1b\\链接\x1b]8;;\x1b\\"))
+	for _, msg := range []tea.Msg{
+		tea.KeyMsg{Type: tea.KeyF6},
+		tea.WindowSizeMsg{Width: 0, Height: 0},
+		tea.WindowSizeMsg{Width: 50, Height: 12},
+		tea.WindowSizeMsg{Width: 104, Height: 28},
+		tea.KeyMsg{Type: tea.KeyF6},
+		tea.WindowSizeMsg{Width: 80, Height: 16},
+		tea.KeyMsg{Type: tea.KeyTab},
+		tea.KeyMsg{Type: tea.KeyTab},
+	} {
+		next, _ := m.Update(msg)
+		m = next.(tuiModel)
+		if m.pane != p || fc.killed || fc.rows < 1 || fc.cols < 1 {
+			t.Fatalf("lost pane at %v", msg)
+		}
+		if m.width == 0 {
+			continue
+		}
+		view := m.View()
+		if strings.Contains(view, "example.invalid") || !strings.Contains(plainText(view), "中文ＡＢ链接") {
+			t.Fatalf("unsafe link or broken wide cells: %q", view)
+		}
+		if strings.Count(view, "\n")+1 > m.height {
+			t.Fatalf("too many rows at %v: %q", msg, view)
+		}
+		for _, line := range strings.Split(view, "\n") {
+			if ansi.StringWidth(line) > m.width {
+				t.Fatalf("wrapped line at %v: %q", msg, line)
+			}
+		}
+		if m.paneFullscreen() {
+			if fc.cols != m.width || fc.rows != m.height-1 {
+				t.Fatal("full screen dimensions do not match")
+			}
+		} else if l, ok := m.paneLayout(); !ok || fc.cols != l.paneW || fc.rows != l.rows-1 {
+			t.Fatal("split dimensions do not match")
+		}
+	}
+}
+
+func TestPaneRefreshAndDisable(t *testing.T) {
+	m, fc := paneTestModel(t)
+	tl, ok := toolByKey("kube-token")
+	if !ok {
+		t.Fatal("missing plugin")
+	}
+	m.states[0].Tool = tl
+	m.states[0].Latest = "99.0.0"
+	m.cfg.AutoInstall = true
+	next, cmd := m.Update(latestClosedMsg{gen: m.chkGen})
+	m = next.(tuiModel)
+	if cmd != nil || m.state != list || fc.killed {
+		t.Fatal("late version check interrupted active pane")
+	}
+	m.pane.focused = false
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m = next.(tuiModel)
+	if !fc.killed || m.pane != nil || !m.states[0].Plugin.Disabled {
+		t.Fatal("disable kept pane alive")
+	}
+	if err := allowPlugin(tl, false); err == nil {
+		t.Fatal("disabled policy not persisted in test config")
 	}
 }

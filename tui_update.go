@@ -9,32 +9,28 @@ import (
 )
 
 func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := m.update(msg)
+	next := model.(tuiModel)
+	if next.pane != nil {
+		// Focus, selection and refresh can all change the wrapped footer.
+		// Don't recalculate it on every frame from a busy child.
+		switch msg.(type) {
+		case paneOutputMsg, spinner.TickMsg:
+		default:
+			next.syncPaneSize()
+		}
+	}
+	return next, cmd
+}
+
+func (m tuiModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.syncPaneSize()
 
 	case tea.KeyMsg:
-		// 右边那半屏开着的时候，键盘先问它：专注时除了 tab 全都原样转给子进程，
-		// 不专注时 tab 进去、esc 收起
 		if m.pane != nil && m.state == list {
-			if m.pane.focused {
-				if msg.String() == "tab" {
-					m.pane.focused = false
-					return m, nil
-				}
-				m.pane.write(paneKeyBytes(msg))
-				return m, nil
-			}
-			switch msg.String() {
-			case "tab":
-				// 已经退出的面板没什么可输入的，留在那儿给人看完按 p 收
-				if !m.pane.exited {
-					m.pane.focused = true
-				}
-				return m, nil
-			case "esc":
-				m.closePane()
+			if m.handlePaneKey(msg) {
 				return m, nil
 			}
 		}
@@ -62,7 +58,11 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.pane.exited = true
 		m.pane.focused = false
+		m.pane.full = false
 		m.pane.err = msg.err
+		if msg.err == nil && len(m.pane.tool.SyncPaths) > 0 {
+			return m, autoSyncCmd()
+		}
 		return m, nil
 
 	case spinner.TickMsg:
@@ -112,6 +112,11 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.pending = map[string]bool{}
 		m.checkedAt = time.Now()
+		// A late background check must not replace a running plugin or
+		// switch away while the user is typing into its console.
+		if m.pane != nil && !m.pane.exited {
+			return m, nil
+		}
 		return m.afterInspect()
 
 	case skillDoneMsg:

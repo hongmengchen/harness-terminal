@@ -19,6 +19,18 @@ var version = "0.13.0"
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
+	// Informational commands never migrate tools or mutate user configuration.
+	if len(args) > 0 {
+		switch args[0] {
+		case "version", "-v", "--version":
+			fmt.Println("hmck " + version)
+			return 0
+		case "help", "-h", "--help":
+			usage(os.Stdout)
+			return 0
+
+		}
+	}
 	if len(args) > 0 && args[0] == "plugin" {
 		return runPlugin(args[1:])
 	}
@@ -61,12 +73,6 @@ func run(args []string) int {
 		return runSync(rest)
 	case "tui":
 		return runTUI()
-	case "version", "-v", "--version":
-		fmt.Println("hmck " + version)
-		return 0
-	case "help", "-h", "--help":
-		usage(os.Stdout)
-		return 0
 	default:
 		fmt.Fprintf(os.Stderr, "未知命令: %s\n\n", cmd)
 		usage(os.Stderr)

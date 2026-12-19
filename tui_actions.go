@@ -358,8 +358,12 @@ func (m tuiModel) enterSelected() (tea.Model, tea.Cmd) {
 	if st.Plugin.Disabled {
 		return m.setPlugin(st, "enable")
 	}
-	// 全屏和半屏是两种进法：整块终端交给它之前，先把右边那份收掉，
-	// 免得同一个工具在两个终端里各跑一份
+	// Same tool: keep its process, working state and terminal buffers.
+	// A fresh Enter still hands the real terminal to the executable.
+	if m.pane != nil && !m.pane.exited && m.pane.tool.Key == st.Tool.Key {
+		m.pane.focused, m.pane.full = true, true
+		return m, nil
+	}
 	m.closePane()
 	switch {
 	case st.Tool.Self:
