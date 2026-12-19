@@ -79,6 +79,7 @@ type tuiModel struct {
 	pending    map[string]bool
 	chkCh      chan tea.Msg
 	chkGen     int
+	scanGen    int // local scan and changelog previews share a generation
 
 	// 一键更新/预下载的进度通道；updGen 防止上一次的残留消息串进来
 	updCh       chan tea.Msg
@@ -233,6 +234,7 @@ type notesView struct {
 }
 
 type localDoneMsg struct {
+	gen    int
 	states []toolState
 	err    error
 }
@@ -357,7 +359,7 @@ func newTUIModel() tuiModel {
 }
 
 func (m tuiModel) Init() tea.Cmd {
-	cmds := []tea.Cmd{m.spin.Tick, localInspectCmd(m.toolList())}
+	cmds := []tea.Cmd{m.spin.Tick, localInspectCmd(m.toolList(), m.scanGen)}
 	// 顺手把每个工具的更新日志抓回来，卡片第三行能预览最近改了什么
 	if c := m.prefetchChangelogs(); c != nil {
 		cmds = append(cmds, c)

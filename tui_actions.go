@@ -11,11 +11,12 @@ import (
 
 // refresh 原地重扫：先保留当前列表，版本和最新版再一点点补
 func (m tuiModel) refresh() (tea.Model, tea.Cmd) {
+	m.scanGen++
 	m.localReady = false
 	m.checkedAt = time.Time{}
 	m.chkGen++ // 丢掉上一轮还没回来的结果
 	m.pending = map[string]bool{}
-	cmds := []tea.Cmd{m.spin.Tick, localInspectCmd(m.toolList())}
+	cmds := []tea.Cmd{m.spin.Tick, localInspectCmd(m.toolList(), m.scanGen)}
 	if c := m.prefetchChangelogs(); c != nil {
 		cmds = append(cmds, c) // 更新日志也一起重抓
 	}

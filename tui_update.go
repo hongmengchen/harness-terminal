@@ -74,6 +74,9 @@ func (m tuiModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case localDoneMsg:
+		if msg.gen != m.scanGen {
+			return m, nil
+		}
 		m.states = msg.states
 		if msg.err != nil {
 			m.configErr = msg.err.Error()
@@ -191,6 +194,9 @@ func (m tuiModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case changelogMsg:
+		if msg.prefetch && msg.gen != m.scanGen {
+			return m, nil
+		}
 		errText := ""
 		if msg.err != nil {
 			errText = msg.err.Error()

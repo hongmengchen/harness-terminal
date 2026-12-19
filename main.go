@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
@@ -322,31 +323,33 @@ func inspectLocalAll(tools []tool) ([]toolState, error) {
 		tools, err = allTools()
 	}
 	states := make([]toolState, len(tools))
-	done := make(chan int, len(tools))
-	for i, t := range tools {
-		go func(i int, t tool) {
-			states[i] = inspectLocal(t)
-			done <- i
-		}(i, t)
-	}
-	for range tools {
-		<-done
-	}
+	parallelChecks(len(tools), func(i int) { states[i] = inspectLocal(tools[i]) })
 	return states, err
 }
 
-// latestAll 并发查所有工具的最新版，就地写回 states
+// Limit simultaneous child processes and HTTP checks even for custom catalogs.
+// Each index has one owner, so results stay in the configured order.
+func parallelChecks(count int, check func(int)) {
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range min(4, count) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				check(i)
+			}
+		}()
+	}
+	for i := range count {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+}
+
 func latestAll(states []toolState) {
-	done := make(chan int, len(states))
-	for i := range states {
-		go func(i int) {
-			states[i] = inspectLatest(states[i])
-			done <- i
-		}(i)
-	}
-	for range states {
-		<-done
-	}
+	parallelChecks(len(states), func(i int) { states[i] = inspectLatest(states[i]) })
 }
 
 // ---------- run ----------

@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,9 +12,16 @@ import (
 
 // prefetchChangelogs 并发抓所有工具的更新日志，只用来填卡片预览，失败静默
 func (m tuiModel) prefetchChangelogs() tea.Cmd {
-	var cmds []tea.Cmd
-	for _, t := range m.toolList() {
-		cmds = append(cmds, changelogCmd(t, changelogVersionLimit, 0, true))
+	// Each sequence emits previews progressively, without starting one request
+	// per configured tool at once.
+	lanes := make([][]tea.Cmd, min(4, len(m.states)))
+	for i, st := range m.states {
+		lane := i % len(lanes)
+		lanes[lane] = append(lanes[lane], changelogCmd(st.Tool, changelogVersionLimit, m.scanGen, true))
+	}
+	cmds := make([]tea.Cmd, 0, len(lanes))
+	for _, lane := range lanes {
+		cmds = append(cmds, tea.Sequence(lane...))
 	}
 	return tea.Batch(cmds...)
 }
@@ -37,38 +43,26 @@ func (m tuiModel) toolList() []tool {
 }
 
 // localInspectCmd 只扫本机，几乎立刻返回，首屏不用等网络
-func localInspectCmd(tools []tool) tea.Cmd {
+func localInspectCmd(tools []tool, gen int) tea.Cmd {
 	return func() tea.Msg {
 		states, err := inspectLocalAll(tools)
-		return localDoneMsg{states: states, err: err}
+		return localDoneMsg{gen: gen, states: states, err: err}
 	}
 }
 
 // latestCheckCmd 并发问 GitHub，每查到一个就发一条，卡片逐个刷新
 func latestCheckCmd(tools []tool, ch chan tea.Msg, gen int) tea.Cmd {
 	return func() tea.Msg {
-		var wg sync.WaitGroup
-		sem := make(chan struct{}, 4)
-		for _, t := range tools {
-			wg.Add(1)
-			go func(t tool) {
-				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				tag, err := latestTag(t)
-				msg := latestDoneMsg{gen: gen, key: t.Key}
-				if err != nil {
-					msg.err = err
-				} else {
-					msg.ver = strings.TrimPrefix(tag, "v")
-				}
-				select {
-				case ch <- msg:
-				default:
-				}
-			}(t)
-		}
-		wg.Wait()
+		parallelChecks(len(tools), func(i int) {
+			t := tools[i]
+			tag, err := latestTag(t)
+			msg := latestDoneMsg{gen: gen, key: t.Key, err: err}
+			if err == nil {
+				msg.ver = strings.TrimPrefix(tag, "v")
+			}
+			// startLatestCheck reserves one slot per target.
+			ch <- msg
+		})
 		close(ch)
 		return nil // 结束信号由 waitLatest 在通道关闭时发出
 	}
@@ -348,9 +342,10 @@ func (m *tuiModel) reloadConfigFromDisk() tea.Cmd {
 		}
 		m.clampCursor()
 	}
+	m.scanGen++
 	m.localReady = false
 	m.checkedAt = time.Time{}
 	m.chkGen++
 	m.pending = map[string]bool{}
-	return tea.Batch(m.spin.Tick, localInspectCmd(m.toolList()))
+	return tea.Batch(m.spin.Tick, localInspectCmd(m.toolList(), m.scanGen))
 }
