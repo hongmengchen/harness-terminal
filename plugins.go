@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/hongmengchen/harness-core/terminal"
 )
 
 // Plugin descriptors are reviewed at build time. A remote catalog or custom
@@ -20,26 +22,10 @@ import (
 //go:embed plugins/*.json
 var manifests embed.FS
 
-type pluginManifest struct {
-	Schema                                              int
-	ID, Name, Description, Version, Repository, Runtime string
-	Engines                                             struct{ HarnessTerminal int }
-	Contributes                                         struct {
-		Launch string
-		Skill  bool
-	}
-	Platforms []string
-}
+type pluginManifest = terminal.Manifest
 
 func decodeManifest(data []byte, id, version string) (pluginManifest, error) {
-	var m pluginManifest
-	if len(data) > 16384 || json.Unmarshal(data, &m) != nil || m.Schema != 1 || m.ID != id ||
-		m.Repository != "hongmengchen/"+id || m.Version == "" || m.Version != version ||
-		m.Runtime != "tui" || m.Engines.HarnessTerminal != 1 || m.Contributes.Launch != "foreground" ||
-		!m.Contributes.Skill || m.Name == "" || len(m.Platforms) == 0 {
-		return m, fmt.Errorf("%s 插件清单不匹配或协议不兼容", id)
-	}
-	return m, nil
+	return terminal.DecodeManifest(data, id, version)
 }
 
 func bundledPlugins() []tool {
