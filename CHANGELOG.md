@@ -2,6 +2,11 @@
 
 更早的版本见 [GitHub Releases](https://github.com/hongmengchen/harness-terminal/releases)。
 
+## [0.13.0] - 2026-12-19
+
+- 统一终端工具清单解析与返回提示，拆分工具列表、快捷键和同步视图的处理逻辑。
+- Windows 和 Linux 构建增加实际命令的版本检查。
+
 ## [0.12.6] - 2026-12-18
 
 - 内置工具通过 npm 安装和更新，精简 GitHub 发布资产；npm 管理的程序使用 npm 自身更新。
