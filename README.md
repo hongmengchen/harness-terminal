@@ -459,7 +459,7 @@ hmck skill --no-tools   # 只装 hmck 自己的
 
 ## 开发
 
-Skill 的唯一维护源是本仓库的 [`skills/hmck-use/SKILL.md`](skills/hmck-use/SKILL.md)，编译时通过 `go:embed` 直接打进二进制，并在合入 `main` 后经 `.github/workflows/sync-skills.yml` 自动同步到 [hongmengchen/skills](https://github.com/hongmengchen/skills)。
+Skill 的唯一维护源是本仓库的 [`skills/harness-terminal-use/SKILL.md`](skills/harness-terminal-use/SKILL.md)，编译时通过 `go:embed` 直接打进二进制，并在合入 `main` 后经 `.github/workflows/sync-skills.yml` 自动同步到 [hongmengchen/skills](https://github.com/hongmengchen/skills)。
 
 完整测试仅在不挂载用户目录、凭据或配置的隔离环境中运行，不要在 Windows 主机上直接执行：
 

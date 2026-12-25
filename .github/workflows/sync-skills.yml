@@ -4,14 +4,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'skills/hmck-use/**'
+      - 'skills/harness-terminal-use/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sync-skill-hmck-use
+  group: sync-skill-harness-terminal-use
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
       - name: Trigger hongmengchen/skills sync
         env:
           GH_TOKEN: ${{ secrets.SKILLS_SYNC_TOKEN }}
-          SKILL_NAME: hmck-use
+          SKILL_NAME: harness-terminal-use
           SOURCE_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
