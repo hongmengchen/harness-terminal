@@ -459,13 +459,7 @@ hmck skill --no-tools   # 只装 hmck 自己的
 
 ## 开发
 
-Skill 的唯一维护源是 [skills 仓库](https://github.com/hongmengchen/skills/tree/main/hmck)。本仓库跟踪 `.agents/skills/hmck/` 中由工具生成的锁定版本，供源码构建和 `go install` 使用，不要手工修改。更新 skill 时应通过 skills 工具同步，并同时提交生成副本与锁文件。发布的二进制仍内嵌该版本的 skill。
-
-使用 Node.js 22.20.0+ 校验或恢复锁定版本：
-
-```bash
-npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code
-```
+Skill 的唯一维护源是本仓库的 [`skills/hmck-use/SKILL.md`](skills/hmck-use/SKILL.md)，编译时通过 `go:embed` 直接打进二进制，并在合入 `main` 后经 `.github/workflows/sync-skills.yml` 自动同步到 [hongmengchen/skills](https://github.com/hongmengchen/skills)。
 
 完整测试仅在不挂载用户目录、凭据或配置的隔离环境中运行，不要在 Windows 主机上直接执行：
 

@@ -11,8 +11,8 @@ func TestEmbeddedSkill(t *testing.T) {
 	if !strings.HasPrefix(embeddedSkill, "---\n") {
 		t.Fatal("SKILL.md 缺少 frontmatter")
 	}
-	if !strings.Contains(embeddedSkill, "name: hmck") {
-		t.Fatal("SKILL.md 的 name 不是 hmck")
+	if !strings.Contains(embeddedSkill, "name: hmck-use") {
+		t.Fatal("SKILL.md 的 name 不是 hmck-use")
 	}
 	if !strings.Contains(embeddedSkill, "\ndescription: ") {
 		t.Fatal("SKILL.md 缺少 description")

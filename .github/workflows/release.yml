@@ -23,8 +23,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Restore embedded skill
-        run: npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code
       - name: Check command version
         run: test "hmck ${GITHUB_REF_NAME#v}" = "$(go run . version)"
       - name: gofmt
@@ -56,8 +54,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Restore embedded skill
-        run: npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code
       - name: build
         env:
           GOOS: ${{ matrix.goos }}

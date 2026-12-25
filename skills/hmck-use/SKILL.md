@@ -1,6 +1,8 @@
 ---
-name: hmck
+name: hmck-use
 description: 管理这台机器上的一组命令行小工具（kube-token、npm-token、argo-token、glab、kubectl、argocd 及以后新增的，也包括 hmck 自己），看已装/最新版本、登录状态、集群连通性、Argo token 还能不能用、一键安装或升级、直接启动、卸载，并给每个工具装 agent skill。当用户说「hmck」「升级我的小工具」「hmck 怎么升级自己」「看看有没有新版本」「装一下 kube-token / npm-token / glab / kubectl」「glab 登没登录」「kubectl 连不连得上 / 当前 context 是什么」「Argo token 还有效吗 / argocd 登录状态」「卸载某个工具 / 卸载 hmck」「自动更新」「多端同步配置 / hmck sync」「新增一个工具让 hmck 管理」「hmck 都能装什么 / 工具目录」「给 agent 配置 skill」时使用。包含 hmck 的 CLI/TUI 用法、信息页、卸载、自我升级、自动下载/安装开关、自定义工具接入方式与安全约束。
+metadata:
+  category: tools
 ---
 
 # hmck
@@ -217,6 +219,18 @@ argo-token 的配置和 `~/.argocd/token`），以及用户 `sync add` 的路径
   `--force` 同理要先问。
 - 非交互环境输密码用 `--passphrase-stdin`（从 stdin 读一行），不要把它放进参数。
 
+## 2.5 管理原生插件（Harness Terminal 0.12+）
+
+```bash
+hmck plugin list --json          # 只读本机原生插件、协议版本与锁定状态（停用项不执行版本探测）
+hmck plugin enable <id>          # 恢复通过宿主启动、安装与自动更新
+hmck plugin disable <id>         # 停用经宿主启动、安装与自动更新（不影响独立运行）
+hmck plugin lock <id>            # 锁定当前已安装版本（覆盖 --force）
+hmck plugin unlock <id>          # 解锁版本
+```
+
+策略写在 `hmck/config.json` 同级的 `plugins/<id>.json`（仅含 `disabled` 与 `locked`）；文件损坏时会禁止执行与更新，需先修复。原生插件仅限已审查的内置清单（`kube-token` / `npm-token` / `argo-token`），`hmck add` 仅注册普通 CLI。
+
 ## 3. 让 agent 读懂这些工具
 
 ```bash
@@ -275,7 +289,7 @@ hmck rm my-tool                      # 只删自定义工具
    如 `my-tool_linux_arm64`、`my-tool_windows_amd64.exe`。
 2. 可选但推荐：发布 `checksums.txt`（`sha256sum * > checksums.txt`），hmck 会校验。
 3. 可选：实现 `<tool> skill [--quiet] [--print] [--dir DIR]` 子命令，并在仓库里放
-   `.claude/skills/<key>/SKILL.md` 用 `//go:embed` 打进二进制；这样 `hmck skill`
+   `skills/<key>-use/SKILL.md`（或历史 `.agents/skills/<key>/SKILL.md`） 用 `//go:embed` 打进二进制；这样 `hmck skill`
    和安装后的自动刷新都能覆盖它。`hmck add` 时加 `--skill` 标记。
 4. `<tool> version` 的输出里要有一个像版本号的词（`1.2.3` / `v1.2.3`），hmck 找第一个；
    都不像才退回取最后一个字段。（glab 的输出是 `glab 1.130.0 (9b430a11f)`，取最后一个会拿到 commit 号。）
@@ -290,7 +304,7 @@ hmck rm my-tool                      # 只删自定义工具
 
 ## 5. 在本仓库里改代码时
 
-- 用 `npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code` 校验或恢复锁定的构建副本；不要手工修改副本，修改 skill 应在 `hongmengchen/skills` 中进行。
+- 本仓库的 `skills/hmck-use/SKILL.md` 是唯一维护源（由 `skill.go` 通过 `go:embed` 打进二进制）；合入 `main` 后会经 `.github/workflows/sync-skills.yml` 自动同步到 `hongmengchen/skills`。
 - 版本号在 `main.go` 的 `var version`；打 tag（`git tag vX.Y.Z && git push origin vX.Y.Z`）
   触发 `.github/workflows` 构建六平台二进制并发布。
 - 改完检查 `gofmt -l .`、`go vet ./...` 和 `go build -o hmck .`。`go test ./...` 只在不挂载用户目录、凭据或配置的隔离环境中运行；不要在 Windows 主机直接运行完整测试。
